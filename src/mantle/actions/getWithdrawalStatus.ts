@@ -14,6 +14,8 @@ import type { TransactionReceipt } from "viem";
 import type { OneOf } from "viem";
 import { portal2Abi, portalAbi } from "../abis.js";
 import {
+	InvalidWithdrawalLogIndexError,
+	type InvalidWithdrawalLogIndexErrorType,
 	LatestL2OutputNotReadyError,
 	ReceiptContainsNoWithdrawalsError,
 	type ReceiptContainsNoWithdrawalsErrorType,
@@ -48,12 +50,20 @@ export type GetWithdrawalStatusParameters<
 	OneOf<
 		GetContractAddressParameter<_derivedChain, "l2OutputOracle" | "portal">
 	> & {
+		/**
+		 * The relative index of the withdrawal in the transaction receipt logs:
+		 * the 0-based position among the receipt's `MessagePassed` withdrawals
+		 * (`1` selects the second one), not the raw log index.
+		 * @default 0
+		 */
+		logIndex?: number | undefined;
 		receipt: TransactionReceipt;
 		/**
-		 * The withdrawal to check. Only required when `receipt` contains no
+		 * The withdrawal to check. Only used when `receipt` contains no
 		 * `MessagePassed` event — i.e. a migrated / pre-Tectonic withdrawal
-		 * reconstructed via `buildMigratedWithdrawal`. For normal withdrawals it
-		 * is parsed from the receipt and this can be omitted.
+		 * reconstructed via `buildMigratedWithdrawal` — and `logIndex` is 0 (the
+		 * default). For normal withdrawals it is parsed from the receipt and this
+		 * is ignored.
 		 */
 		withdrawal?: Withdrawal | undefined;
 	};
@@ -68,6 +78,7 @@ export type GetWithdrawalStatusErrorType =
 	| GetL2OutputErrorType
 	| GetTimeToFinalizeErrorType
 	| GetWithdrawalsErrorType
+	| InvalidWithdrawalLogIndexErrorType
 	| ReadContractErrorType
 	| ReceiptContainsNoWithdrawalsErrorType
 	| ErrorType;
@@ -87,6 +98,7 @@ export async function getWithdrawalStatus<
 ): Promise<GetWithdrawalStatusReturnType> {
 	const {
 		chain = client.chain,
+		logIndex = 0,
 		receipt,
 		targetChain: targetChain_,
 	} = parameters;
@@ -99,17 +111,32 @@ export async function getWithdrawalStatus<
 		return Object.values(targetChain.contracts.portal)[0].address;
 	})();
 
-	const [parsedWithdrawal] = getWithdrawals(receipt);
-	// Fall back to a caller-supplied withdrawal when the receipt has no
-	// `MessagePassed` event (migrated / pre-Tectonic withdrawals, reconstructed
-	// via `buildMigratedWithdrawal`).
-	const withdrawal = parsedWithdrawal ?? parameters.withdrawal;
-
-	if (!withdrawal) {
-		throw new ReceiptContainsNoWithdrawalsError({
-			hash: receipt.transactionHash,
-		});
-	}
+	const withdrawal = (() => {
+		const withdrawals = getWithdrawals(receipt);
+		// Fall back to a caller-supplied withdrawal only when the receipt has no
+		// `MessagePassed` event (migrated / pre-Tectonic withdrawals, reconstructed
+		// via `buildMigratedWithdrawal`) and the default withdrawal is selected.
+		if (withdrawals.length === 0 && logIndex === 0) {
+			if (parameters.withdrawal) return parameters.withdrawal;
+			throw new ReceiptContainsNoWithdrawalsError({
+				hash: receipt.transactionHash,
+			});
+		}
+		// Checked before indexing: as array keys, JavaScript values such as "1",
+		// 1n or "length" would also return something.
+		if (
+			!Number.isInteger(logIndex) ||
+			logIndex < 0 ||
+			logIndex >= withdrawals.length
+		) {
+			throw new InvalidWithdrawalLogIndexError({
+				count: withdrawals.length,
+				hash: receipt.transactionHash,
+				logIndex,
+			});
+		}
+		return withdrawals[logIndex]!;
+	})();
 
 	const portalVersion = await getPortalVersion(
 		client,

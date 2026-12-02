@@ -9,8 +9,13 @@ import {
 } from "~test/src/fakeL1.js";
 import { legacyMntWithdrawalReceipt } from "~test/src/legacyWithdrawals.js";
 import { createRecordingTransport } from "~test/src/recordingTransport.js";
+import { twoWithdrawalsReceipt } from "~test/src/twoWithdrawalsReceipt.js";
 import { mantle } from "../chains/index.js";
-import { ReceiptContainsNoWithdrawalsError } from "../errors/withdrawal.js";
+import {
+	InvalidWithdrawalLogIndexError,
+	ReceiptContainsNoWithdrawalsError,
+} from "../errors/withdrawal.js";
+import type { Withdrawal } from "../types/withdrawal.js";
 import { buildMigratedWithdrawal } from "./buildMigratedWithdrawal.js";
 import { getWithdrawalStatus } from "./getWithdrawalStatus.js";
 
@@ -122,4 +127,131 @@ test("without `withdrawal`, a receipt with no MessagePassed log throws", async (
 			portalAddress,
 		}),
 	).rejects.toThrowError(ReceiptContainsNoWithdrawalsError);
+});
+
+// The withdrawals of `twoWithdrawalsReceipt`, in log order. Hashes recomputed
+// with `cast keccak` over abi.encode(nonce, sender, target, mntValue, ethValue,
+// gasLimit, data) of each `MessagePassed` log.
+const FIRST_WITHDRAWAL_HASH =
+	"0xd768132a0f682088483af577b9f597cf70d908fb40c6dbb13c10f3b10e15a3e5"; // 65 MNT
+const SECOND_WITHDRAWAL_HASH =
+	"0x8700439205c0f27ea2f3539fd2a567d13bab44dd77eb92cd72cf04387848e759"; // 0.15616 ETH
+
+async function setupTwoWithdrawals() {
+	const { transport } = createRecordingTransport({
+		eth_getTransactionReceipt: twoWithdrawalsReceipt,
+	});
+	const receipt = await getTransactionReceipt(
+		createClient({ chain: mantle, transport }),
+		{ hash: twoWithdrawalsReceipt.transactionHash },
+	);
+	// Each status is reachable only through its own hash: the first withdrawal
+	// is ready to finalize (proven in 2023, so its period has passed), the
+	// second is finalized, and any other hash reads as "ready-to-prove".
+	const { client, calls } = createFakeL1Client({
+		outputs: [{ l2BlockNumber: receipt.blockNumber, timestamp: PROVEN_AT }],
+		submissionInterval: 1800n,
+		l2BlockTime: 2n,
+		finalizationPeriodSeconds: PERIOD,
+		portalVersions: { [portalAddress.toLowerCase()]: PORTAL_VERSION },
+		withdrawals: {
+			[FIRST_WITHDRAWAL_HASH]: { provenTimestamp: PROVEN_AT },
+			[SECOND_WITHDRAWAL_HASH]: { provenTimestamp: PROVEN_AT, finalized: true },
+		},
+	});
+	const getStatus = (parameters: {
+		logIndex?: number;
+		withdrawal?: Withdrawal;
+	}) =>
+		getWithdrawalStatus(client, {
+			receipt,
+			l2OutputOracleAddress: oracleAddress,
+			portalAddress,
+			...parameters,
+		});
+	return { calls, getStatus };
+}
+
+test("logIndex selects among the receipt's MessagePassed withdrawals", async () => {
+	const { getStatus } = await setupTwoWithdrawals();
+	expect(await getStatus({})).toBe("ready-to-finalize");
+	expect(await getStatus({ logIndex: 0 })).toBe("ready-to-finalize");
+	expect(await getStatus({ logIndex: 1 })).toBe("finalized");
+});
+
+test.each([-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2])(
+	"logIndex %s throws before any L1 call",
+	async (logIndex) => {
+		const { calls, getStatus } = await setupTwoWithdrawals();
+		const error = await getStatus({ logIndex }).catch((e) => e);
+		expect(error).toBeInstanceOf(InvalidWithdrawalLogIndexError);
+		expect(error.shortMessage).toBe(
+			`Invalid logIndex ${logIndex}: the transaction receipt with hash "${twoWithdrawalsReceipt.transactionHash}" contains 2 withdrawal(s).`,
+		);
+		expect(calls).toEqual([]);
+	},
+);
+
+// JavaScript callers can pass any value. Used as array keys, "1" and 1n would
+// pick the second withdrawal and "length" would return the count.
+test.each([
+	["1", "1 (string)"],
+	["length", "length (string)"],
+	[1n, "1 (bigint)"],
+])(
+	"non-number logIndex %s throws before any L1 call",
+	async (logIndex, shown) => {
+		const { calls, getStatus } = await setupTwoWithdrawals();
+		const error = await getStatus({
+			logIndex: logIndex as unknown as number,
+		}).catch((e) => e);
+		expect(error).toBeInstanceOf(InvalidWithdrawalLogIndexError);
+		expect(error.shortMessage).toBe(
+			`Invalid logIndex ${shown}: the transaction receipt with hash "${twoWithdrawalsReceipt.transactionHash}" contains 2 withdrawal(s).`,
+		);
+		expect(calls).toEqual([]);
+	},
+);
+
+test("`withdrawal` is ignored when the receipt has MessagePassed events", async () => {
+	const { calls, getStatus } = await setupTwoWithdrawals();
+	// Unproven on the fake L1: checking it would read "ready-to-prove".
+	const withdrawal = await buildMigratedWithdrawal(createL2Client(), {
+		legacyTxHash,
+	});
+
+	await expect(getStatus({ logIndex: 2, withdrawal })).rejects.toThrowError(
+		InvalidWithdrawalLogIndexError,
+	);
+	expect(calls).toEqual([]);
+	expect(await getStatus({ withdrawal })).toBe("ready-to-finalize");
+});
+
+test("without MessagePassed events, only logIndex 0 uses `withdrawal`", async () => {
+	const l2 = createL2Client();
+	const receipt = await getTransactionReceipt(l2, { hash: legacyTxHash });
+	const withdrawal = await buildMigratedWithdrawal(l2, { legacyTxHash });
+	const { client, calls } = createFakeL1Client({
+		outputs: [{ l2BlockNumber: L2_BLOCK, timestamp: PROVEN_AT }],
+		submissionInterval: 1800n,
+		l2BlockTime: 2n,
+		finalizationPeriodSeconds: PERIOD,
+		portalVersions: { [portalAddress.toLowerCase()]: PORTAL_VERSION },
+	});
+	const getStatus = (logIndex: number) =>
+		getWithdrawalStatus(client, {
+			receipt,
+			withdrawal,
+			logIndex,
+			l2OutputOracleAddress: oracleAddress,
+			portalAddress,
+		});
+
+	const error = await getStatus(1).catch((e) => e);
+	expect(error).toBeInstanceOf(InvalidWithdrawalLogIndexError);
+	expect(error.shortMessage).toBe(
+		`Invalid logIndex 1: the transaction receipt with hash "${legacyTxHash}" contains 0 withdrawal(s).`,
+	);
+	expect(calls).toEqual([]);
+	expect(await getStatus(0)).toBe("ready-to-prove");
 });

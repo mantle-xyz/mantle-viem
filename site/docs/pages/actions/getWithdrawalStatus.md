@@ -62,6 +62,21 @@ const status = await publicClientL1.getWithdrawalStatus({
 })
 ```
 
+### logIndex (optional)
+
+- **Type:** `number`
+- **Default:** `0`
+
+Which withdrawal of the receipt to check when one transaction initiates several: the 0-based index among the receipt's `MessagePassed` events (`1` is the second withdrawal), not the raw log index. A negative, non-integer or out-of-range value throws `InvalidWithdrawalLogIndexError` before any L1 request. A receipt without `MessagePassed` events throws `ReceiptContainsNoWithdrawalsError` at the default `0`, unless you pass a migrated `withdrawal`.
+
+```ts
+const status = await publicClientL1.getWithdrawalStatus({
+  receipt,
+  logIndex: 1, // [!code focus]
+  targetChain: mantle,
+})
+```
+
 ### targetChain
 
 - **Type:** [`Chain`](https://viem.sh/docs/glossary/types#chain)
@@ -115,8 +130,12 @@ const status = await publicClientL1.getWithdrawalStatus({
 
 The withdrawal to check. Only needed for **migrated / pre-Tectonic withdrawals**: their transaction receipt has no `MessagePassed` event, so the withdrawal cannot be parsed from `receipt`. Reconstruct it with [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) and pass it here. For normal withdrawals it is parsed from the `receipt` and can be omitted.
 
+It is only used when the receipt has no `MessagePassed` event and `logIndex` is `0` (the default); a non-zero `logIndex` on such a receipt throws `InvalidWithdrawalLogIndexError`. When the receipt has `MessagePassed` events, this parameter is ignored.
+
 ```ts
-const withdrawal = await publicClientL2.buildMigratedWithdrawal({ legacyTxHash })
+const withdrawal = await publicClientL2.buildMigratedWithdrawal({
+  legacyTxHash,
+})
 
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
