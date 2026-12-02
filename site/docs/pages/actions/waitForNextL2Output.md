@@ -1,13 +1,13 @@
 ---
 outline: deep
-description: Returns the L2 output that covers an L2 block, waiting for it to be submitted if needed.
+description: Waits for the next L2 output (after the provided block number) to be submitted. 
 ---
 
 # waitForNextL2Output
 
-Returns the L2 output that covers the provided L2 block number, waiting for it to be submitted if needed. Used within the [waitToProve](/actions/waitToProve) Action.
+Waits for the next L2 output (after the provided block number) to be submitted. Used within the [waitToProve](/actions/waitToProve) Action.
 
-Internally calls [`getL2Output`](/actions/getL2Output) first: if the latest L2 output already covers `l2BlockNumber`, it returns that output right away, without estimating or waiting. Otherwise it calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output) once, waits the returned `seconds`, checks again, and keeps checking every `pollingInterval` (the client's by default) until an output covers the block. Any other error from the first check, and any error from `getTimeToNextL2Output`, is thrown without waiting.
+Internally calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output) and waits the returned `seconds`.
 
 ## Usage
 

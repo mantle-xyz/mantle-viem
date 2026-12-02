@@ -2,7 +2,6 @@
 // Offline fake L1 used by `*.unit.test.ts`: answers `eth_call` for the
 // L2OutputOracle (directly and through Multicall3 `aggregate3`) and for the
 // portal `version()`, `provenWithdrawals` and `finalizedWithdrawals` getters.
-// Oracle reverts look like a node's: JSON-RPC error 3 with Error(string) data.
 // No network, no anvil, no viem retries.
 
 import {
@@ -11,7 +10,6 @@ import {
 	custom,
 	decodeFunctionData,
 	encodeAbiParameters,
-	encodeErrorResult,
 	encodeFunctionResult,
 	type Hex,
 	multicall3Abi,
@@ -45,43 +43,9 @@ export type FakeL1 = {
 	withdrawals?:
 		| Record<Hex, { provenTimestamp: bigint; finalized?: boolean | undefined }>
 		| undefined;
-	/** Revert reasons keyed by L2OutputOracle function name. */
-	oracleReverts?: Record<string, string> | undefined;
-	/**
-	 * How an oracle revert reaches the client: with ABI-encoded Error(string)
-	 * data (default), or, as from an RPC that drops the data, only as the error
-	 * message, bare or with the usual "execution reverted: " prefix.
-	 */
-	revertFormat?: "data" | "message" | "prefixed message" | undefined;
 };
 
 export type RpcCall = { to: Address; functionName: string };
-
-const errorStringAbi = [
-	{
-		type: "error",
-		name: "Error",
-		inputs: [{ name: "message", type: "string" }],
-	},
-] as const;
-
-function executionReverted(
-	reason: string,
-	format: FakeL1["revertFormat"] = "data",
-) {
-	const error = Object.assign(
-		new Error(format === "message" ? reason : `execution reverted: ${reason}`),
-		{ code: 3 },
-	);
-	if (format !== "data") return error;
-	return Object.assign(error, {
-		data: encodeErrorResult({
-			abi: errorStringAbi,
-			errorName: "Error",
-			args: [reason],
-		}),
-	});
-}
 
 function encodeOutputs(
 	abi: readonly { type: string; name?: string; outputs?: readonly unknown[] }[],
@@ -102,10 +66,6 @@ function answer(state: FakeL1, to: Address, data: Hex, calls: RpcCall[]): Hex {
 			data,
 		});
 		calls.push({ to, functionName });
-		const reason = state.oracleReverts?.[functionName];
-		if (reason !== undefined) {
-			throw executionReverted(reason, state.revertFormat);
-		}
 		switch (functionName) {
 			case "latestOutputIndex":
 				return encodeOutputs(
@@ -131,21 +91,6 @@ function answer(state: FakeL1, to: Address, data: Hex, calls: RpcCall[]): Hex {
 					functionName,
 					state.finalizationPeriodSeconds,
 				);
-			case "getL2OutputIndexAfter": {
-				// Like the contract: the first output at or above the block, and a
-				// revert while the block is above the latest output.
-				const [l2BlockNumber] = args as readonly [bigint];
-				const index = state.outputs.findIndex(
-					(output) => output.l2BlockNumber >= l2BlockNumber,
-				);
-				if (index === -1) {
-					throw executionReverted(
-						"L2OutputOracle: cannot get output for a block that has not been proposed",
-						state.revertFormat,
-					);
-				}
-				return encodeOutputs(l2OutputOracleAbi, functionName, BigInt(index));
-			}
 			case "getL2Output": {
 				const output = state.outputs[Number((args as readonly [bigint])[0])];
 				if (!output) throw new Error("fake oracle: output index out of range");
