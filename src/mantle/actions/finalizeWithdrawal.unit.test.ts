@@ -1,5 +1,6 @@
 import {
 	type Address,
+	type Chain,
 	createClient,
 	decodeFunctionData,
 	type Hex,
@@ -7,14 +8,17 @@ import {
 	numberToHex,
 	parseAbi,
 } from "viem";
-import { sepolia } from "viem/chains";
+import { mainnet, sepolia } from "viem/chains";
 import { expect, test } from "vitest";
 import { accounts } from "~test/src/constants.js";
+import { legacyEthWithdrawalReceipt } from "~test/src/legacyWithdrawals.js";
 import {
 	createRecordingTransport,
 	type RecordedRequest,
 } from "~test/src/recordingTransport.js";
+import { mantle } from "../chains/index.js";
 import { mantleSepoliaTestnet } from "../chains/mantleSepoliaTestnet.js";
+import { buildMigratedWithdrawal } from "./buildMigratedWithdrawal.js";
 import { estimateFinalizeWithdrawalGas } from "./estimateFinalizeWithdrawalGas.js";
 import { finalizeWithdrawal } from "./finalizeWithdrawal.js";
 
@@ -40,49 +44,112 @@ const withdrawal = {
 		"0xa490493880743334cb2a899bc3659363c6263c78fc7f6bf59c2e0e932758b728",
 } as const;
 
-function createL1Client() {
+// The real legacy ETH withdrawal in test/src/legacyWithdrawals.ts, rebuilt
+// offline: the amount of its finalizeETHWithdrawal call must reach the portal
+// as ethValue, with mntValue 0.
+const ETH_AMOUNT = 1000000000000083n;
+
+function rebuildEthWithdrawal() {
+	const { transport } = createRecordingTransport({
+		eth_getTransactionReceipt: legacyEthWithdrawalReceipt,
+	});
+	return buildMigratedWithdrawal(createClient({ chain: mantle, transport }), {
+		legacyTxHash: legacyEthWithdrawalReceipt.transactionHash,
+	});
+}
+
+function createL1Client<chain extends Chain>(chain: chain) {
 	const { transport, requests } = createRecordingTransport({
-		eth_chainId: numberToHex(sepolia.id),
+		eth_chainId: numberToHex(chain.id),
 		eth_sendTransaction: `0x${"00".repeat(32)}`,
 		eth_estimateGas: "0x5208",
 	});
-	return { client: createClient({ chain: sepolia, transport }), requests };
+	return { client: createClient({ chain, transport }), requests };
 }
 
-function expectFinalizeCall(requests: RecordedRequest[], method: string) {
-	const [tx] = requests.find((request) => request.method === method)!
-		.params as [{ to: Address; data: Hex; value?: Hex }];
-	expect(tx.to).toBe(mantleSepoliaTestnet.contracts.portal[sepolia.id].address);
+/** Returns the calldata of the one portal call made with `method`. */
+function portalCalldata(
+	requests: RecordedRequest[],
+	method: "eth_sendTransaction" | "eth_estimateGas",
+	portal: Address,
+) {
+	// Estimating sends no transaction; submitting sends exactly one.
+	expect(
+		requests.filter((request) => request.method === "eth_sendTransaction"),
+	).toHaveLength(method === "eth_sendTransaction" ? 1 : 0);
+	const calls = requests.filter((request) => request.method === method);
+	expect(calls).toHaveLength(1);
+	const [tx] = calls[0]!.params as [{ to: Address; data: Hex; value?: Hex }];
+	expect(tx.to).toBe(portal);
 	// mntValue and ethValue travel in the struct, never as msg.value.
 	expect(tx.value).toBeUndefined();
-	expect(tx.data.slice(0, 10)).toBe("0x2e71d4a4");
+	return tx.data;
+}
+
+function expectMntVector(calldata: Hex) {
+	expect(calldata.slice(0, 10)).toBe("0x2e71d4a4");
 	const { nonce, sender, target, mntValue, ethValue, gasLimit, data } =
 		withdrawal;
-	expect(decodeFunctionData({ abi: finalizeAbi, data: tx.data }).args).toEqual([
-		{ nonce, sender, target, mntValue, ethValue, gasLimit, data },
-	]);
+	expect(decodeFunctionData({ abi: finalizeAbi, data: calldata }).args).toEqual(
+		[{ nonce, sender, target, mntValue, ethValue, gasLimit, data }],
+	);
 	// Exact calldata bytes, computed independently with `cast calldata`.
-	expect(keccak256(tx.data)).toBe(
+	expect(keccak256(calldata)).toBe(
 		"0x66c09df14cf2b770981f144e554689d3aa9b9158e0d59b62e4ef224eac409b97",
 	);
 }
 
+function expectEthAmount(calldata: Hex) {
+	const [tx] = decodeFunctionData({ abi: finalizeAbi, data: calldata }).args;
+	expect(tx.ethValue).toBe(ETH_AMOUNT);
+	expect(tx.mntValue).toBe(0n);
+}
+
+const sepoliaPortal = mantleSepoliaTestnet.contracts.portal[sepolia.id].address;
+const mainnetPortal = mantle.contracts.portal[mainnet.id].address;
+
 test("finalizeWithdrawal: calldata", async () => {
-	const { client, requests } = createL1Client();
+	const { client, requests } = createL1Client(sepolia);
 	await finalizeWithdrawal(client, {
 		account: accounts[0].address,
 		targetChain: mantleSepoliaTestnet,
 		withdrawal,
 	});
-	expectFinalizeCall(requests, "eth_sendTransaction");
+	expectMntVector(
+		portalCalldata(requests, "eth_sendTransaction", sepoliaPortal),
+	);
 });
 
 test("estimateFinalizeWithdrawalGas: calldata", async () => {
-	const { client, requests } = createL1Client();
+	const { client, requests } = createL1Client(sepolia);
 	await estimateFinalizeWithdrawalGas(client, {
 		account: accounts[0].address,
 		targetChain: mantleSepoliaTestnet,
 		withdrawal,
 	});
-	expectFinalizeCall(requests, "eth_estimateGas");
+	expectMntVector(portalCalldata(requests, "eth_estimateGas", sepoliaPortal));
+});
+
+test("finalizeWithdrawal: ETH withdrawal amount goes into ethValue", async () => {
+	const ethWithdrawal = await rebuildEthWithdrawal();
+	const { client, requests } = createL1Client(mainnet);
+	await finalizeWithdrawal(client, {
+		account: accounts[0].address,
+		targetChain: mantle,
+		withdrawal: ethWithdrawal,
+	});
+	expectEthAmount(
+		portalCalldata(requests, "eth_sendTransaction", mainnetPortal),
+	);
+});
+
+test("estimateFinalizeWithdrawalGas: ETH withdrawal amount goes into ethValue", async () => {
+	const ethWithdrawal = await rebuildEthWithdrawal();
+	const { client, requests } = createL1Client(mainnet);
+	await estimateFinalizeWithdrawalGas(client, {
+		account: accounts[0].address,
+		targetChain: mantle,
+		withdrawal: ethWithdrawal,
+	});
+	expectEthAmount(portalCalldata(requests, "eth_estimateGas", mainnetPortal));
 });
