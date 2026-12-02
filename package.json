@@ -108,6 +108,7 @@
 		"rimraf": "^5.0.1",
 		"simple-git-hooks": "^2.9.0",
 		"typescript": "5.5.2",
+		"viem": "2.58.8",
 		"vitest": "^1.6.0",
 		"wagmi": "^1.4.12"
 	},
@@ -141,7 +142,7 @@
 	},
 	"peerDependencies": {
 		"typescript": ">=5.4.0",
-		"viem": "2.x"
+		"viem": ">=2.19.0 <3"
 	},
 	"peerDependenciesMeta": {
 		"typescript": {
