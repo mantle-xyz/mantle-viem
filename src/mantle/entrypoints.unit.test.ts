@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import * as actions from "./actions/index.js";
+import * as chains from "./chains/index.js";
 import * as root from "./index.js";
 import * as utils from "./utils/index.js";
 
@@ -43,4 +44,12 @@ test("./utils re-exports exactly the root-exported utilities", () => {
 	]);
 	for (const [name, value] of Object.entries(utils))
 		expect(value).toBe((root as Record<string, unknown>)[name]);
+});
+
+test("./chains exports the three Mantle chains", () => {
+	expect(Object.keys(chains).sort()).toEqual([
+		"mantle",
+		"mantleHoodiTestnet",
+		"mantleSepoliaTestnet",
+	]);
 });

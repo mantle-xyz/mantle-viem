@@ -7,6 +7,9 @@ const definition = {
 	...chainConfig,
 	id: 5000,
 	name: "Mantle",
+	// The 2 s L2 block, not the 200 ms flashblocks. viem >= 2.31 derives the
+	// default polling interval and cache time of clients from it.
+	blockTime: 2_000,
 	nativeCurrency: {
 		decimals: 18,
 		name: "MNT",

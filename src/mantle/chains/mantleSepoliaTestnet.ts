@@ -7,6 +7,7 @@ const definition = {
 	...chainConfig,
 	id: 5003,
 	name: "Mantle Sepolia Testnet",
+	blockTime: 2_000, // see mantle.ts
 	nativeCurrency: {
 		decimals: 18,
 		name: "MNT",
