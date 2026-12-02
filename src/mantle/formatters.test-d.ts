@@ -120,5 +120,32 @@ describe("smoke", () => {
 		expectTypeOf(transactionReceipt.l1FeeScalar).toEqualTypeOf<number | null>();
 		expectTypeOf(transactionReceipt.l1GasPrice).toEqualTypeOf<bigint | null>();
 		expectTypeOf(transactionReceipt.l1GasUsed).toEqualTypeOf<bigint | null>();
+		expectTypeOf(transactionReceipt.depositNonce).toEqualTypeOf<
+			bigint | undefined
+		>();
+		expectTypeOf(transactionReceipt.depositReceiptVersion).toEqualTypeOf<
+			number | undefined
+		>();
+		expectTypeOf(transactionReceipt.l1BaseFeeScalar).toEqualTypeOf<
+			bigint | undefined
+		>();
+		expectTypeOf(transactionReceipt.l1BlobBaseFee).toEqualTypeOf<
+			bigint | undefined
+		>();
+		expectTypeOf(transactionReceipt.l1BlobBaseFeeScalar).toEqualTypeOf<
+			number | undefined
+		>();
+		expectTypeOf(transactionReceipt.operatorFeeScalar).toEqualTypeOf<
+			number | undefined
+		>();
+		expectTypeOf(transactionReceipt.operatorFeeConstant).toEqualTypeOf<
+			bigint | undefined
+		>();
+		expectTypeOf(transactionReceipt.tokenRatio).toEqualTypeOf<
+			bigint | undefined
+		>();
+		expectTypeOf(transactionReceipt.daFootprintGasScalar).toEqualTypeOf<
+			number | undefined
+		>();
 	});
 });
