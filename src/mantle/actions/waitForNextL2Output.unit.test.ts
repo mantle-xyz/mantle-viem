@@ -10,7 +10,7 @@ import {
 import { createRecordingTransport } from "~test/src/recordingTransport.js";
 import { withdrawalReceipt } from "~test/src/withdrawalReceipt.js";
 import { mantleSepoliaTestnet } from "../chains/mantleSepoliaTestnet.js";
-import { getL2Output } from "./getL2Output.js";
+import { getL2Output, type GetL2OutputParameters } from "./getL2Output.js";
 import { getTimeToNextL2Output } from "./getTimeToNextL2Output.js";
 import { waitForNextL2Output } from "./waitForNextL2Output.js";
 import { waitToProve } from "./waitToProve.js";
@@ -76,6 +76,20 @@ function track<T>(promise: Promise<T>) {
 		(error) => Object.assign(state, { settled: true, error }),
 	);
 	return state;
+}
+
+/** Keeps the next check real and returns a getter for the error it throws. */
+async function captureFirstCheckError() {
+	const actual =
+		await vi.importActual<typeof import("./getL2Output.js")>(
+			"./getL2Output.js",
+		);
+	let firstCheck: Promise<unknown> | undefined;
+	checks.mockImplementationOnce(
+		(client, parameters) =>
+			(firstCheck = actual.getL2Output(client, parameters)) as never,
+	);
+	return () => firstCheck!.catch((error: unknown) => error);
 }
 
 beforeEach(() => {
@@ -157,16 +171,7 @@ describe("waitForNextL2Output", () => {
 		// No responses configured: every RPC request fails.
 		const { transport, requests } = createRecordingTransport({});
 		const client = createClient({ chain: mainnet, transport });
-		// Keep the first check real, but hold on to its promise.
-		const actual =
-			await vi.importActual<typeof import("./getL2Output.js")>(
-				"./getL2Output.js",
-			);
-		let firstCheck: Promise<unknown> | undefined;
-		checks.mockImplementationOnce(
-			(client, parameters) =>
-				(firstCheck = actual.getL2Output(client, parameters)) as never,
-		);
+		const firstCheckError = await captureFirstCheckError();
 
 		const result = track(
 			waitForNextL2Output(client, {
@@ -178,9 +183,8 @@ describe("waitForNextL2Output", () => {
 
 		expect(estimates).not.toHaveBeenCalled();
 		expect(checks).toHaveBeenCalledTimes(1);
-		const firstCheckError = await firstCheck!.catch((error: unknown) => error);
 		expect(result.settled).toBe(true);
-		expect(result.error).toBe(firstCheckError);
+		expect(result.error).toBe(await firstCheckError());
 		expect(requests).toHaveLength(1);
 		expect(vi.getTimerCount()).toBe(0);
 	});
@@ -204,6 +208,98 @@ describe("waitForNextL2Output", () => {
 		expect(estimates).toHaveBeenCalledTimes(1);
 		expect(vi.getTimerCount()).toBe(0);
 	});
+});
+
+describe("waitForNextL2Output with the earliest strategy", () => {
+	// Accepted without a cast: only object literals get excess-property checks.
+	const parameters = {
+		l2BlockNumber: L + 1n,
+		l2OutputOracleAddress: oracleAddress,
+		strategy: "earliest",
+	} satisfies GetL2OutputParameters<typeof mainnet>;
+	const notProposed =
+		"L2OutputOracle: cannot get output for a block that has not been proposed";
+
+	// How the oracle's revert reaches viem: with ABI-encoded Error(string) data,
+	// or, from an RPC that drops the data, only as the error message.
+	describe.each(["data", "message", "prefixed message"] as const)(
+		"revert as %s",
+		(revertFormat) => {
+			test("block not proposed yet: estimates once and keeps waiting", async () => {
+				const state: FakeL1 = { ...createState(), revertFormat };
+				const { client } = createFakeL1Client(state);
+
+				const result = track(waitForNextL2Output(client, parameters));
+				await flush();
+				expect(checks).toHaveBeenCalledTimes(1);
+				expect(estimates).toHaveBeenCalledTimes(1);
+
+				// Still not proposed at the estimate, so it keeps polling.
+				await advance(2_308_000);
+				expect(checks).toHaveBeenCalledTimes(2);
+				expect(result.settled).toBe(false);
+
+				state.outputs.push({
+					l2BlockNumber: L + S,
+					timestamp: OUTPUT_TS + 3600n,
+				});
+				await advance(client.pollingInterval);
+				expect(result).toEqual({
+					settled: true,
+					value: {
+						outputIndex: 2n,
+						outputRoot,
+						timestamp: OUTPUT_TS + 3600n,
+						l2BlockNumber: L + S,
+					},
+				});
+				expect(estimates).toHaveBeenCalledTimes(1);
+				expect(vi.getTimerCount()).toBe(0);
+			});
+
+			test.each([
+				// getL2OutputIndexAfter's other reason: no output exists at all (for
+				// example a wrong oracle address), which waiting does not fix. A
+				// loose match on the text would swallow it.
+				[
+					"unrelated reason",
+					"getL2OutputIndexAfter",
+					"L2OutputOracle: cannot get output as no outputs have been proposed yet",
+					parameters,
+				],
+				// Only a revert of getL2OutputIndexAfter means "not proposed yet".
+				[
+					"same reason from another call",
+					"latestOutputIndex",
+					notProposed,
+					{ l2BlockNumber: L + 1n, l2OutputOracleAddress: oracleAddress },
+				],
+			] as const)(
+				"%s: returned as is, without an estimate",
+				async (_, functionName, reason, waitParameters) => {
+					const { client } = createFakeL1Client({
+						...createState(),
+						revertFormat,
+						oracleReverts: { [functionName]: reason },
+					});
+					const firstCheckError = await captureFirstCheckError();
+
+					const result = track(waitForNextL2Output(client, waitParameters));
+					await flush();
+
+					expect(estimates).not.toHaveBeenCalled();
+					expect(checks).toHaveBeenCalledTimes(1);
+					expect(result.settled).toBe(true);
+					expect(result.error).toBe(await firstCheckError());
+					expect(result.error).toMatchObject({
+						functionName,
+						cause: { reason: expect.stringContaining(reason) },
+					});
+					expect(vi.getTimerCount()).toBe(0);
+				},
+			);
+		},
+	);
 });
 
 describe("waitToProve", () => {

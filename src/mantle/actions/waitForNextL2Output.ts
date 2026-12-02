@@ -1,5 +1,8 @@
 import type { Client, Transport } from "viem";
-import { ContractFunctionRevertedError } from "viem";
+import {
+	ContractFunctionExecutionError,
+	ContractFunctionRevertedError,
+} from "viem";
 import type { Account } from "viem";
 import type { Chain, DeriveChain, GetChainParameter } from "viem";
 import type { ErrorType } from "../errors/utils.js";
@@ -66,10 +69,18 @@ export async function waitForNextL2Output<
 
 	try {
 		return await getL2Output(client, parameters as GetL2OutputParameters);
-	} catch (error) {
-		// Only "not covered yet" is worth waiting for; RPC and configuration
-		// errors go straight back to the caller.
-		if (!(error instanceof LatestL2OutputNotReadyError)) throw error;
+	} catch (e) {
+		const error = e as GetL2OutputErrorType;
+		// Only "not covered yet" is worth waiting for: the latest output is below
+		// the block (latest strategy), or the block has not been proposed
+		// (earliest strategy). RPC and configuration errors, and other reverts, go
+		// straight back to the caller.
+		if (
+			!(error instanceof LatestL2OutputNotReadyError) &&
+			!isNotProposedYet(error)
+		) {
+			throw error;
+		}
 	}
 
 	const { seconds } = await getTimeToNextL2Output(client, parameters);
@@ -92,4 +103,28 @@ export async function waitForNextL2Output<
 		}
 		await wait(pollingInterval);
 	}
+}
+
+/**
+ * Whether `getL2OutputIndexAfter` (earliest strategy) reverted because the
+ * block has not been proposed yet. The reason comes from the ABI-encoded
+ * Error(string) data or, when the RPC returns no data, from the error message,
+ * which may start with "execution reverted: ".
+ */
+function isNotProposedYet(error: GetL2OutputErrorType) {
+	if (
+		!(error instanceof ContractFunctionExecutionError) ||
+		error.functionName !== "getL2OutputIndexAfter" ||
+		!(error.cause instanceof ContractFunctionRevertedError)
+	) {
+		return false;
+	}
+	const { data, reason } = error.cause;
+	const text = data
+		? data.args?.[0]
+		: reason?.replace(/^execution reverted: /, "");
+	return (
+		text ===
+		"L2OutputOracle: cannot get output for a block that has not been proposed"
+	);
 }
