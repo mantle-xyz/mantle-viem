@@ -1,9 +1,9 @@
-import { defineChain } from "viem";
+import { type Assign, type Chain, defineChain } from "viem";
 import { chainConfig } from "../chainConfig.js";
 
 const sourceId = 1; // mainnet
 
-export const mantle = /*#__PURE__*/ defineChain({
+const definition = {
 	...chainConfig,
 	id: 5000,
 	name: "Mantle",
@@ -53,4 +53,11 @@ export const mantle = /*#__PURE__*/ defineChain({
 		},
 	},
 	sourceId,
-});
+} as const;
+
+// Typed with public viem types only: the type inferred from `defineChain`
+// spells out the installed viem's whole Chain shape, private paths included.
+export const mantle: Assign<
+	Chain<undefined>,
+	typeof definition
+> = /*#__PURE__*/ defineChain(definition);
