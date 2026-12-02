@@ -5,7 +5,7 @@ import type { Chain, DeriveChain, GetChainParameter } from "viem";
 import type { ErrorType } from "../errors/utils.js";
 import { LatestL2OutputNotReadyError } from "../errors/withdrawal.js";
 import type { GetContractAddressParameter } from "../types/contract.js";
-import { poll } from "../utils/poll.js";
+import { wait } from "../utils/wait.js";
 import {
 	getL2Output,
 	type GetL2OutputErrorType,
@@ -45,9 +45,14 @@ export type WaitForNextL2OutputErrorType =
 	| ErrorType;
 
 /**
+ * Returns the L2 output that covers `l2BlockNumber`. If the latest output
+ * already covers it, returns that output at once. Otherwise estimates the time
+ * to the next output once, waits for it, then checks again every
+ * `pollingInterval` until an output covers the block.
+ *
  * @param client - Client to use
  * @param parameters - {@link WaitForNextL2OutputParameters}
- * @returns The L2 transaction hash. {@link WaitForNextL2OutputReturnType}
+ * @returns The L2 output. {@link WaitForNextL2OutputReturnType}
  */
 export async function waitForNextL2Output<
 	chain extends Chain | undefined,
@@ -59,36 +64,32 @@ export async function waitForNextL2Output<
 ): Promise<WaitForNextL2OutputReturnType> {
 	const { pollingInterval = client.pollingInterval } = parameters;
 
-	const { seconds } = await getTimeToNextL2Output(client, parameters);
+	try {
+		return await getL2Output(client, parameters as GetL2OutputParameters);
+	} catch (error) {
+		// Only "not covered yet" is worth waiting for; RPC and configuration
+		// errors go straight back to the caller.
+		if (!(error instanceof LatestL2OutputNotReadyError)) throw error;
+	}
 
-	return new Promise((resolve, reject) => {
-		poll(
-			async ({ unpoll }) => {
-				try {
-					const output = await getL2Output(
-						client,
-						parameters as GetL2OutputParameters,
-					);
-					unpoll();
-					resolve(output);
-				} catch (e) {
-					const error = e as GetL2OutputErrorType;
-					// Keep polling while no committed output covers the block yet
-					// (latest strategy) or the oracle reverts (earliest strategy);
-					// bail on any other error.
-					if (
-						!(error instanceof LatestL2OutputNotReadyError) &&
-						!(error.cause instanceof ContractFunctionRevertedError)
-					) {
-						unpoll();
-						reject(e);
-					}
-				}
-			},
-			{
-				interval: pollingInterval,
-				initialWaitTime: async () => seconds * 1000,
-			},
-		);
-	});
+	const { seconds } = await getTimeToNextL2Output(client, parameters);
+	await wait(seconds * 1000);
+
+	for (;;) {
+		try {
+			return await getL2Output(client, parameters as GetL2OutputParameters);
+		} catch (e) {
+			const error = e as GetL2OutputErrorType;
+			// Keep polling while no committed output covers the block yet
+			// (latest strategy) or the oracle reverts (earliest strategy);
+			// bail on any other error.
+			if (
+				!(error instanceof LatestL2OutputNotReadyError) &&
+				!(error.cause instanceof ContractFunctionRevertedError)
+			) {
+				throw error;
+			}
+		}
+		await wait(pollingInterval);
+	}
 }

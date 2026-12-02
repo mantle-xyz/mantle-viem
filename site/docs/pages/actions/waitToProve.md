@@ -7,7 +7,7 @@ description: Waits until the L2 withdrawal transaction is ready to be proved.
 
 Waits until the L2 withdrawal transaction is ready to be proved. Used for the [Withdrawal](/guides/withdrawals) flow.
 
-Internally calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output) and waits the returned `seconds`.
+Internally calls [`waitForNextL2Output`](/actions/waitForNextL2Output) with the receipt's block number: if the latest L2 output already covers that block, it returns right away; otherwise it calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output) once, waits the returned `seconds`, and keeps checking every `pollingInterval` (the client's by default) until an output covers the block. Returns that output together with the withdrawal from the receipt.
 
 ## Usage
 
