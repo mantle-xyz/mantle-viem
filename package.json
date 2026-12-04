@@ -77,15 +77,9 @@
 	},
 	"typesVersions": {
 		"*": {
-			"actions": [
-				"./dist/types/actions/index.d.ts"
-			],
-			"chains": [
-				"./dist/types/chains/index.d.ts"
-			],
-			"utils": [
-				"./dist/types/utils/index.d.ts"
-			]
+			"actions": ["./dist/types/actions/index.d.ts"],
+			"chains": ["./dist/types/chains/index.d.ts"],
+			"utils": ["./dist/types/utils/index.d.ts"]
 		}
 	},
 	"devDependencies": {
@@ -123,15 +117,15 @@
 		"release:publish": "pnpm install && pnpm build && changeset publish",
 		"release:version": "changeset version && pnpm install --lockfile-only",
 		"clean": "rimraf dist",
-		"format": "dprint fmt",
-		"format:check": "dprint check",
+		"format": "biome format --write .",
+		"format:check": "biome format .",
 		"lint": "biome check .",
 		"lint:fix": "pnpm lint --apply",
 		"preinstall": "npx only-allow pnpm",
 		"test": "vitest dev",
 		"test:cov": "vitest dev --coverage",
 		"test:ci": "CI=true vitest --coverage",
-		"test:typecheck": "SKIP_GLOBAL_SETUP=true vitest typecheck",
+		"test:typecheck": "SKIP_GLOBAL_SETUP=true vitest run --typecheck.only",
 		"test:ui": "vitest dev --ui",
 		"typecheck": "tsc --noEmit",
 		"bench": "vitest bench",
@@ -150,7 +144,7 @@
 		}
 	},
 	"simple-git-hooks": {
-		"pre-commit": "pnpm format && pnpm lint:fix"
+		"pre-commit": "pnpm lint"
 	},
 	"publishConfig": {
 		"access": "public"
