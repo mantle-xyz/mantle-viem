@@ -4,6 +4,7 @@ import {
 	defineTransactionReceipt,
 	formatTransaction,
 	hexToBigInt,
+	hexToNumber,
 } from "viem";
 import type { ChainFormatters } from "viem";
 import type { RpcTransaction } from "viem";
@@ -66,6 +67,35 @@ export const formatters = {
 	transactionReceipt: /*#__PURE__*/ defineTransactionReceipt({
 		format(args: OpStackRpcTransactionReceipt): OpStackTransactionReceipt {
 			return {
+				// Each field is added only when the node returns it ("0x0" is truthy),
+				// so a missing field is never reported as zero.
+				...(args.depositNonce
+					? { depositNonce: hexToBigInt(args.depositNonce) }
+					: {}),
+				...(args.depositReceiptVersion
+					? { depositReceiptVersion: hexToNumber(args.depositReceiptVersion) }
+					: {}),
+				...(args.l1BaseFeeScalar
+					? { l1BaseFeeScalar: hexToBigInt(args.l1BaseFeeScalar) }
+					: {}),
+				...(args.l1BlobBaseFee
+					? { l1BlobBaseFee: hexToBigInt(args.l1BlobBaseFee) }
+					: {}),
+				...(args.l1BlobBaseFeeScalar
+					? { l1BlobBaseFeeScalar: hexToNumber(args.l1BlobBaseFeeScalar) }
+					: {}),
+				...(args.operatorFeeScalar
+					? { operatorFeeScalar: hexToNumber(args.operatorFeeScalar) }
+					: {}),
+				...(args.operatorFeeConstant
+					? { operatorFeeConstant: hexToBigInt(args.operatorFeeConstant) }
+					: {}),
+				...(args.tokenRatio
+					? { tokenRatio: hexToBigInt(args.tokenRatio) }
+					: {}),
+				...(args.daFootprintGasScalar
+					? { daFootprintGasScalar: hexToNumber(args.daFootprintGasScalar) }
+					: {}),
 				l1GasPrice: args.l1GasPrice ? hexToBigInt(args.l1GasPrice) : null,
 				l1GasUsed: args.l1GasUsed ? hexToBigInt(args.l1GasUsed) : null,
 				l1Fee: args.l1Fee ? hexToBigInt(args.l1Fee) : null,

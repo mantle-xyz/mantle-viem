@@ -77,15 +77,9 @@
 	},
 	"typesVersions": {
 		"*": {
-			"actions": [
-				"./dist/types/actions/index.d.ts"
-			],
-			"chains": [
-				"./dist/types/chains/index.d.ts"
-			],
-			"utils": [
-				"./dist/types/utils/index.d.ts"
-			]
+			"actions": ["./dist/types/actions/index.d.ts"],
+			"chains": ["./dist/types/chains/index.d.ts"],
+			"utils": ["./dist/types/utils/index.d.ts"]
 		}
 	},
 	"devDependencies": {
@@ -108,6 +102,7 @@
 		"rimraf": "^5.0.1",
 		"simple-git-hooks": "^2.9.0",
 		"typescript": "5.5.2",
+		"viem": "2.58.8",
 		"vitest": "^1.6.0",
 		"wagmi": "^1.4.12"
 	},
@@ -122,15 +117,15 @@
 		"release:publish": "pnpm install && pnpm build && changeset publish",
 		"release:version": "changeset version && pnpm install --lockfile-only",
 		"clean": "rimraf dist",
-		"format": "dprint fmt",
-		"format:check": "dprint check",
+		"format": "biome format --write .",
+		"format:check": "biome format .",
 		"lint": "biome check .",
 		"lint:fix": "pnpm lint --apply",
 		"preinstall": "npx only-allow pnpm",
 		"test": "vitest dev",
 		"test:cov": "vitest dev --coverage",
 		"test:ci": "CI=true vitest --coverage",
-		"test:typecheck": "SKIP_GLOBAL_SETUP=true vitest typecheck",
+		"test:typecheck": "SKIP_GLOBAL_SETUP=true vitest run --typecheck.only",
 		"test:ui": "vitest dev --ui",
 		"typecheck": "tsc --noEmit",
 		"bench": "vitest bench",
@@ -141,7 +136,7 @@
 	},
 	"peerDependencies": {
 		"typescript": ">=5.4.0",
-		"viem": "2.x"
+		"viem": ">=2.19.0 <3"
 	},
 	"peerDependenciesMeta": {
 		"typescript": {
@@ -149,7 +144,7 @@
 		}
 	},
 	"simple-git-hooks": {
-		"pre-commit": "pnpm format && pnpm lint:fix"
+		"pre-commit": "pnpm lint"
 	},
 	"publishConfig": {
 		"access": "public"

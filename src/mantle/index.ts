@@ -103,6 +103,8 @@ export {
 	type WaitToProveReturnType,
 } from "./actions/waitToProve.js";
 export {
+	InvalidWithdrawalLogIndexError,
+	type InvalidWithdrawalLogIndexErrorType,
 	L1CrossDomainMessengerNotFoundError,
 	type L1CrossDomainMessengerNotFoundErrorType,
 	LatestL2OutputNotReadyError,
