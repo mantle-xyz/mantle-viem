@@ -188,6 +188,50 @@ describe("transaction receipt", () => {
 });
 
 describe("deposit transactions", () => {
+	test("getBlock requests pending transactions and formats a Mantle deposit", async () => {
+		// Model a pending RPC response using the amounts from a mined Hoodi deposit.
+		const { client, requests } = clientFor({
+			eth_getBlockByNumber: {
+				...mantleHoodiDepositBlock,
+				hash: null,
+				number: null,
+				nonce: null,
+				logsBloom: null,
+				transactions: [
+					{
+						...mantleHoodiDepositTransaction,
+						blockHash: null,
+						blockNumber: null,
+						blockTimestamp: null,
+						transactionIndex: null,
+					},
+				],
+			},
+		});
+
+		const block = await getBlock(client, {
+			blockTag: "pending",
+			includeTransactions: true,
+		});
+		expect(requests).toEqual([
+			{ method: "eth_getBlockByNumber", params: ["pending", true] },
+		]);
+		expect(block).toMatchObject({
+			hash: null,
+			number: null,
+			transactions: [
+				{
+					type: "deposit",
+					blockHash: null,
+					blockNumber: null,
+					transactionIndex: null,
+					ethValue: 1_000_000_000_000_000n,
+					ethTxValue: 1_000_000_000_000n,
+				},
+			],
+		});
+	});
+
 	test("getBlock keeps the deposit fields (Mantle Hoodi block 7,220,495)", async () => {
 		const { client, requests } = clientFor({
 			eth_getBlockByNumber: mantleHoodiDepositBlock,
