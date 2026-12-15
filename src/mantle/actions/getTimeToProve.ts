@@ -38,7 +38,7 @@ export type GetTimeToProveErrorType =
 
 /**
  * @param client - Client to use
- * @param parameters - {@link GetTimeToNextL2OutputParameters}
+ * @param parameters - {@link GetTimeToProveParameters}
  * @returns Time until prove step is ready. {@link GetTimeToNextL2OutputReturnType}
  */
 export async function getTimeToProve<

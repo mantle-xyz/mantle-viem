@@ -7,6 +7,8 @@ description: Estimates the total fee (L1 data fee + L2 execution fee + operator 
 
 Estimates the total fee (L1 data fee + L2 execution fee + operator fee) required to initiate an ERC20 withdrawal on the L2. The fee is computed by Mantle's `eth_estimateTotalFee` RPC method against the L2 bridge call.
 
+To estimate L2 gas units, call `publicClientL2.estimateInitiateERC20WithdrawalGas({ account, request })`. The previous name, `estimateInitiateERC20Withdrawal`, still works as a deprecated alias.
+
 ## Usage
 
 :::code-group

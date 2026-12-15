@@ -54,7 +54,7 @@ export type EstimateDepositERC20GasErrorType =
 /**
  * @param client - Client to use
  * @param parameters - {@link EstimateDepositERC20GasParameters}
- * @returns The L1 transaction hash. {@link EstimateDepositERC20GasReturnType}
+ * @returns Estimated gas units for initiating the deposit on L1. {@link EstimateDepositERC20GasReturnType}
  */
 export async function estimateDepositERC20Gas<
 	chain extends Chain | undefined,

@@ -18,9 +18,9 @@ import {
 	type EstimateInitiateERC20WithdrawalFeeReturnType,
 } from "../actions/estimateInitiateERC20WithdrawalFee.js";
 import {
-	estimateInitiateERC20Withdrawal,
+	estimateInitiateERC20WithdrawalGas,
+	type EstimateInitiateERC20WithdrawalGasParameters,
 	type EstimateInitiateERC20WithdrawalGasReturnType,
-	type EstimateInitiateWithdrawalERC20GasParameters,
 } from "../actions/estimateInitiateERC20WithdrawalGas.js";
 import {
 	estimateInitiateETHWithdrawalFee,
@@ -109,6 +109,7 @@ export type PublicActionsL2<
 		parameters: EstimateTotalFeeParameters<chain, account, chainOverride>,
 	) => Promise<EstimateTotalFeeReturnType>;
 
+	/** @returns Estimated gas units for initiating an MNT withdrawal on L2. */
 	estimateInitiateMNTWithdrawalGas: <
 		chainOverride extends Chain | undefined = undefined,
 	>(
@@ -118,6 +119,7 @@ export type PublicActionsL2<
 			chainOverride
 		>,
 	) => Promise<EstimateInitiateMNTWithdrawalGasReturnType>;
+	/** @returns Estimated gas units for initiating an ETH withdrawal on L2. */
 	estimateInitiateETHWithdrawalGas: <
 		chainOverride extends Chain | undefined = undefined,
 	>(
@@ -127,15 +129,21 @@ export type PublicActionsL2<
 			chainOverride
 		>,
 	) => Promise<EstimateInitiateETHWithdrawalGasReturnType>;
-	estimateInitiateERC20Withdrawal: <
+	/** @returns Estimated gas units for initiating an ERC20 withdrawal on L2. */
+	estimateInitiateERC20WithdrawalGas: <
 		chainOverride extends Chain | undefined = undefined,
 	>(
-		parameters: EstimateInitiateWithdrawalERC20GasParameters<
+		parameters: EstimateInitiateERC20WithdrawalGasParameters<
 			chain,
 			account,
 			chainOverride
 		>,
 	) => Promise<EstimateInitiateERC20WithdrawalGasReturnType>;
+	/** @deprecated Use `estimateInitiateERC20WithdrawalGas` instead. */
+	estimateInitiateERC20Withdrawal: PublicActionsL2<
+		chain,
+		account
+	>["estimateInitiateERC20WithdrawalGas"];
 
 	estimateInitiateMNTWithdrawalFee: <
 		chainOverride extends Chain | undefined = undefined,
@@ -174,6 +182,11 @@ export function publicActionsL2() {
 	>(
 		client: Client<transport, chain, account>,
 	): PublicActionsL2<chain, account> => {
+		const estimateERC20Gas: PublicActionsL2<
+			chain,
+			account
+		>["estimateInitiateERC20WithdrawalGas"] = (args) =>
+			estimateInitiateERC20WithdrawalGas(client, args);
 		return {
 			buildMigratedWithdrawal: (args) => buildMigratedWithdrawal(client, args),
 			buildProveWithdrawal: (args) => buildProveWithdrawal(client, args),
@@ -182,8 +195,8 @@ export function publicActionsL2() {
 			estimateTotalFee: (args) => estimateTotalFee(client, args),
 			estimateInitiateETHWithdrawalGas: (args) =>
 				estimateInitiateETHWithdrawalGas(client, args),
-			estimateInitiateERC20Withdrawal: (args) =>
-				estimateInitiateERC20Withdrawal(client, args),
+			estimateInitiateERC20WithdrawalGas: estimateERC20Gas,
+			estimateInitiateERC20Withdrawal: estimateERC20Gas,
 			estimateInitiateMNTWithdrawalFee: (args) =>
 				estimateInitiateMNTWithdrawalFee(client, args),
 			estimateInitiateETHWithdrawalFee: (args) =>

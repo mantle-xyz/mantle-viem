@@ -15,6 +15,7 @@ test("default", async () => {
 		  "buildProveWithdrawal": [Function],
 		  "estimateInitiateERC20Withdrawal": [Function],
 		  "estimateInitiateERC20WithdrawalFee": [Function],
+		  "estimateInitiateERC20WithdrawalGas": [Function],
 		  "estimateInitiateETHWithdrawalFee": [Function],
 		  "estimateInitiateETHWithdrawalGas": [Function],
 		  "estimateInitiateMNTWithdrawalFee": [Function],
