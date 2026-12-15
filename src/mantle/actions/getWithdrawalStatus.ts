@@ -59,11 +59,11 @@ export type GetWithdrawalStatusParameters<
 		logIndex?: number | undefined;
 		receipt: TransactionReceipt;
 		/**
-		 * The withdrawal to check. Only used when `receipt` contains no
-		 * `MessagePassed` event — i.e. a migrated / pre-Tectonic withdrawal
-		 * reconstructed via `buildMigratedWithdrawal` — and `logIndex` is 0 (the
-		 * default). For normal withdrawals it is parsed from the receipt and this
-		 * is ignored.
+		 * For pre-Tectonic withdrawals, use `buildMigratedWithdrawal` with
+		 * `legacyTxHash: receipt.transactionHash`. The caller must ensure that the
+		 * withdrawal and receipt refer to the same L2 transaction.
+		 * Only used when the receipt has no `MessagePassed` event and `logIndex`
+		 * is 0 (the default).
 		 */
 		withdrawal?: Withdrawal | undefined;
 	};

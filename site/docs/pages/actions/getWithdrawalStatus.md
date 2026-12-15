@@ -26,7 +26,7 @@ const status = await publicClientL1.getWithdrawalStatus({ // [!code hl]
 ```
 
 ```ts [config.ts]
-import { publicActionsL1 } from '@mantleio/viem'
+import { publicActionsL1, publicActionsL2 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, custom, http } from 'viem'
 import { mainnet } from 'viem/chains'
@@ -38,7 +38,7 @@ export const publicClientL1 = createPublicClient({
 export const publicClientL2 = createPublicClient({
   chain: mantle,
   transport: http(),
-})
+}).extend(publicActionsL2())
 ```
 
 :::
@@ -128,13 +128,13 @@ const status = await publicClientL1.getWithdrawalStatus({
 
 - **Type:** `Withdrawal`
 
-The withdrawal to check. Only needed for **migrated / pre-Tectonic withdrawals**: their transaction receipt has no `MessagePassed` event, so the withdrawal cannot be parsed from `receipt`. Reconstruct it with [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) and pass it here. For normal withdrawals it is parsed from the `receipt` and can be omitted.
+For a **migrated (pre-Tectonic) withdrawal**, reconstruct the withdrawal with [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) using `receipt.transactionHash`. The receipt and withdrawal must come from the **same L2 transaction**. The SDK checks output coverage using the receipt's block number and looks up the proof using the supplied withdrawal hash. It does not verify that the two belong together.
 
 It is only used when the receipt has no `MessagePassed` event and `logIndex` is `0` (the default); a non-zero `logIndex` on such a receipt throws `InvalidWithdrawalLogIndexError`. When the receipt has `MessagePassed` events, this parameter is ignored.
 
 ```ts
 const withdrawal = await publicClientL2.buildMigratedWithdrawal({
-  legacyTxHash,
+  legacyTxHash: receipt.transactionHash,
 })
 
 const status = await publicClientL1.getWithdrawalStatus({

@@ -516,10 +516,12 @@ if (status === 'ready-to-prove') {
 :::
 
 :::tip
-For **migrated / pre-Tectonic withdrawals** — whose receipt has no `MessagePassed` event — reconstruct the withdrawal with [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) and pass it as the `withdrawal` parameter to `getWithdrawalStatus` (and to `buildProveWithdrawal` / `finalizeWithdrawal`):
+For **migrated (pre-Tectonic) withdrawals**, the receipt has no `MessagePassed` event. Use [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) with the hash from the same receipt you pass to `getWithdrawalStatus`. Reuse that withdrawal for `buildProveWithdrawal` and `finalizeWithdrawal`.
 
 ```ts
-const withdrawal = await publicClientL2.buildMigratedWithdrawal({ legacyTxHash })
+const withdrawal = await publicClientL2.buildMigratedWithdrawal({
+  legacyTxHash: receipt.transactionHash,
+})
 
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
