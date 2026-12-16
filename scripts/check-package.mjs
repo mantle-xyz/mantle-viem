@@ -129,6 +129,29 @@ export type Used = [Chain, ReadContractErrorType, FormattedTransactionRequest];
 `;
 }
 
+const bridgeActions = [
+	"depositETH",
+	"depositMNT",
+	"depositERC20",
+	"initiateETHWithdrawal",
+	"initiateMNTWithdrawal",
+	"initiateERC20Withdrawal",
+	"estimateDepositETHGas",
+	"estimateDepositMNTGas",
+	"estimateDepositERC20Gas",
+	"estimateInitiateETHWithdrawalGas",
+	"estimateInitiateMNTWithdrawalGas",
+	"estimateInitiateERC20WithdrawalGas",
+	"estimateProveWithdrawalGas",
+	"estimateFinalizeWithdrawalGas",
+];
+
+// Check named imports from the packed declarations as well as runtime exports.
+const bridgeTypes = bridgeActions.flatMap((name) => {
+	const prefix = name[0].toUpperCase() + name.slice(1);
+	return [`${prefix}Parameters`, `${prefix}ReturnType`, `${prefix}ErrorType`];
+});
+
 /** @param {boolean} cjs */
 function consumerSource(cjs) {
 	const attributes = cjs ? ' with { "resolution-mode": "import" }' : "";
@@ -138,6 +161,15 @@ import { getL2Output, getTimeToProve, getWithdrawalStatus, InvalidWithdrawalLogI
 import { getTimeToNextL2Output } from "@mantleio/viem/actions";
 import { mantle, mantleHoodiTestnet } from "@mantleio/viem/chains";
 import { getWithdrawals } from "@mantleio/viem/utils";
+
+import type {
+	DepositETHRequest, DepositMNTRequest, DepositERC20Request,
+	InitiateETHWithdrawalRequest, InitiateMNTWithdrawalRequest, InitiateERC20WithdrawalRequest,
+	Withdrawal, ${bridgeTypes.join(", ")}
+} from "@mantleio/viem";
+import { ${bridgeActions.join(", ")} } from "@mantleio/viem";
+export { ${bridgeActions.join(", ")} } from "@mantleio/viem/actions";
+export type { ${bridgeTypes.join(", ")} } from "@mantleio/viem/actions";
 
 const id: 5000 = mantle.id;
 const error = new LatestL2OutputNotReadyError({ l2BlockNumber: 1n, latestL2BlockNumber: 0n });
@@ -169,8 +201,8 @@ export const used = [id, message, seconds, getTimeToProve, publicActionsL2, getW
 }
 
 const entries = {
-	"@mantleio/viem": ["publicActionsL2"],
-	"@mantleio/viem/actions": ["getTimeToNextL2Output"],
+	"@mantleio/viem": ["publicActionsL2", ...bridgeActions],
+	"@mantleio/viem/actions": ["getTimeToNextL2Output", ...bridgeActions],
 	"@mantleio/viem/chains": ["mantle", "mantleHoodiTestnet"],
 	"@mantleio/viem/utils": ["getWithdrawals"],
 };

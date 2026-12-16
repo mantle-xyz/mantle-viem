@@ -1,8 +1,28 @@
 # Client [Setting up your Viem Client with Mantle]
 
-To use the Mantle functionality of Viem, you must extend your existing (or new) Viem Client with Mantle Actions.
+You can import individual Mantle actions or add them to a viem client with `.extend()`.
 
 ## Usage
+
+### Standalone actions
+
+Import an action and its parameter, return, and error types from `@mantleio/viem` or `@mantleio/viem/actions`. Pass the client as the first argument. The root package also exports `Withdrawal` and the ETH, MNT, and ERC20 request types for deposits and withdrawals.
+
+```ts
+import type { DepositETHRequest } from '@mantleio/viem'
+import { estimateDepositETHGas } from '@mantleio/viem/actions'
+import { mantle } from '@mantleio/viem/chains'
+import { createPublicClient, http, parseEther } from 'viem'
+import { mainnet } from 'viem/chains'
+
+const client = createPublicClient({ chain: mainnet, transport: http() })
+const request: DepositETHRequest = { amount: parseEther('0.001') }
+const gas = await estimateDepositETHGas(client, {
+  account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
+  request,
+  targetChain: mantle,
+})
+```
 
 ### Layer 1 Extensions
 
