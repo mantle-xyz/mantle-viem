@@ -109,6 +109,12 @@ export const publicClientL2 = createPublicClient({
 
 ## Steps
 
+:::warning
+
+Each step's `deposit.ts` is a complete example that includes the code of the previous steps, so steps 2 to 5 all call `depositETH`. Running a step's full example again sends another real deposit. If you have already sent the deposit, keep its transaction hash and use it to continue with the later steps instead of re-running the earlier code.
+
+:::
+
 ### 1. Set up Viem Clients
 
 First, we will set up our Viem Clients for the Mainnet and Mantle, including the necessary extensions for Mantle chain.
