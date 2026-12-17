@@ -15,7 +15,9 @@ Internally performs a contract write to the [`depositMNT` function](https://gith
 
 ```ts [example.ts]
 import { mantle } from '@mantleio/viem/chains'
-import { mantle } from 'viem'
+import { erc20Abi, parseEther } from 'viem'
+import { waitForTransactionReceipt } from 'viem/actions'
+import { mainnet } from 'viem/chains'
 import { account, walletClientL1 } from './config'
 
 // User might need to update allowance for first time deposit.
@@ -24,8 +26,9 @@ const approvalHash = await walletClientL1.writeContract({
   address: '0x3c3a81e81dc49a522a592e7622a7e711c06bf354', // L1 MNT
   abi: erc20Abi,
   functionName: 'approve',
-  args: [mantle.contracts.l1StandardBridge[1].address, parseEther('1')],
+  args: [mantle.contracts.l1StandardBridge[mainnet.id].address, parseEther('1')],
 })
+await waitForTransactionReceipt(walletClientL1, { hash: approvalHash })
 
 const hash = await walletClientL1.depositMNT({
   account,
@@ -43,10 +46,6 @@ import { mainnet } from 'viem/chains'
 import { mantle } from '@mantleio/viem/chains'
 import { walletActionsL1 } from '@mantleio/viem'
 
-import { mainnet } from 'viem/chains'
-import { mantle } from '@mantleio/viem/chains'
-import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
-
 export const walletClientL1 = createWalletClient({
   chain: mainnet,
   transport: custom(window.ethereum)
@@ -55,7 +54,7 @@ export const walletClientL1 = createWalletClient({
 // JSON-RPC Account
 export const [account] = await walletClientL1.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -86,11 +85,11 @@ const hash = await client.depositMNT({
 })
 ```
 
-### args.amount
+### request.amount
 
 - **Type:** `bigint`
 
-Value in wei sent with this MNT deposit transaction on the L2. Debited from the caller's L2 balance.
+Amount of MNT (wei) to deposit. Pulled from the caller's L1 MNT (ERC-20) balance; requires an allowance to the L1StandardBridge.
 
 ```ts
 const hash = await client.depositMNT({
@@ -102,7 +101,7 @@ const hash = await client.depositMNT({
 })
 ```
 
-### args.to (optional)
+### request.to (optional)
 
 - **Type:** `Address`
 
@@ -123,7 +122,7 @@ const hash = await client.depositMNT({
 
 - **Type:** [`Chain`](https://viem.sh/docs/glossary/types#chain)
 
-The L2 chain to execute the transaction on.
+The L2 chain, such as `mantle`. The transaction runs on L1, the client's chain; the action takes the L1 contract addresses from this chain.
 
 ```ts
 import { mainnet } from 'viem/chains'
@@ -170,7 +169,7 @@ const hash = await client.depositMNT({
   request: {
     amount: parseEther('1'),
   },
-  gas: 420_000n, // [!code focus]
+  gas: 1_000_000n, // [!code focus]
   chain: mainnet,
   targetChain: mantle,
 })

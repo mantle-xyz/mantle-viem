@@ -11,6 +11,8 @@ To estimate L2 gas units, call `publicClientL2.estimateInitiateERC20WithdrawalGa
 
 ## Usage
 
+The estimate simulates the withdrawal, so `account` must hold the `l2Token` amount being withdrawn; otherwise the estimate fails.
+
 :::code-group
 
 ```ts [example.ts]
@@ -21,7 +23,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0', // mETH on Mantle
   },
 })
 ```
@@ -30,13 +32,17 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
 import { publicActionsL2 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 
 export const publicClientL2 = createPublicClient({
   chain: mantle,
   transport: http(),
 }).extend(publicActionsL2())
 
-export const account = '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266'
+// JSON-RPC Account
+export const [account] = await window.ethereum.request({ method: 'eth_requestAccounts' })
+// Local Account
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -62,7 +68,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
   },
 })
 ```
@@ -78,7 +84,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'), // [!code focus]
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
   },
 })
 ```
@@ -94,7 +100,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828', // [!code focus]
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0', // [!code focus]
   },
 })
 ```
@@ -111,7 +117,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8', // [!code focus]
   },
 })
@@ -128,9 +134,9 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
   },
-  gas: 21000n, // [!code focus]
+  gas: 300_000n, // [!code focus]
 })
 ```
 
@@ -145,7 +151,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
   },
   maxFeePerGas: parseGwei('20'), // [!code focus]
 })
@@ -162,7 +168,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
   },
   maxFeePerGas: parseGwei('20'),
   maxPriorityFeePerGas: parseGwei('2'), // [!code focus]
@@ -180,7 +186,7 @@ const fee = await publicClientL2.estimateInitiateERC20WithdrawalFee({
   account,
   request: {
     amount: parseEther('1'),
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
   },
   nonce: 69, // [!code focus]
 })

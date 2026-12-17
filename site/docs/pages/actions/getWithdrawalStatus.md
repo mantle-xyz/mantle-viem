@@ -12,17 +12,17 @@ Returns the current status of a withdrawal. Used for the [Withdrawal](/guides/wi
 :::code-group
 
 ```ts [example.ts]
-import { account, publicClientL1, publicClientL2 } from './config'
+import { publicClientL1, publicClientL2 } from './config'
 
 const receipt = await publicClientL2.getTransactionReceipt({
-  hash: '0x7b5cedccfaf9abe6ce3d07982f57bcb9176313b019ff0fc602a0b70342fe3147',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const status = await publicClientL1.getWithdrawalStatus({ // [!code hl]
   receipt, // [!code hl]
   targetChain: publicClientL2.chain, // [!code hl]
 }) // [!code hl]
-// "ready-to-prove" // [!code hl]
+// "finalized" // [!code hl]
 ```
 
 ```ts [config.ts]
@@ -58,7 +58,7 @@ The transaction receipt.
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt, // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -86,7 +86,7 @@ The L2 chain.
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
-  targetchain: mantle, // [!code focus]
+  targetChain: mantle, // [!code focus]
 })
 ```
 
@@ -97,13 +97,13 @@ const status = await publicClientL1.getWithdrawalStatus({
 
 The address of the [L2 Output Oracle contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L2OutputOracle.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
 
-If a `l2OutputOracleAddress` is provided, the `targetChain` parameter becomes optional.
+Pass `l2OutputOracleAddress` and `portalAddress` together, without `targetChain`; neither works alone.
 
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed' // [!code focus]
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed'
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address, // [!code focus]
+  portalAddress: mantle.contracts.portal[mainnet.id].address,
 })
 ```
 
@@ -112,15 +112,15 @@ const status = await publicClientL1.getWithdrawalStatus({
 - **Type:** `Address`
 - **Default:** `targetChain.contracts.portal[chainId].address`
 
-The address of the [Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
+The address of the [Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the Portal contract specified on the `targetChain`.
 
-If a `portalAddress` is provided, the `targetChain` parameter becomes optional.
+Pass `l2OutputOracleAddress` and `portalAddress` together, without `targetChain`; neither works alone.
 
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed',
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address,
+  portalAddress: mantle.contracts.portal[mainnet.id].address, // [!code focus]
 })
 ```
 

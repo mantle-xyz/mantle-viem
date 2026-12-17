@@ -15,6 +15,7 @@ Internally performs a contract write to the [`depositETH` function](https://gith
 
 ```ts [example.ts]
 import { mantle } from '@mantleio/viem/chains'
+import { parseEther } from 'viem'
 import { account, walletClientL1 } from './config'
 
 const hash = await walletClientL1.depositETH({
@@ -33,10 +34,6 @@ import { mainnet } from 'viem/chains'
 import { mantle } from '@mantleio/viem/chains'
 import { walletActionsL1 } from '@mantleio/viem'
 
-import { mainnet } from 'viem/chains'
-import { mantle } from '@mantleio/viem/chains'
-import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
-
 export const walletClientL1 = createWalletClient({
   chain: mainnet,
   transport: custom(window.ethereum)
@@ -45,7 +42,7 @@ export const walletClientL1 = createWalletClient({
 // JSON-RPC Account
 export const [account] = await walletClientL1.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -76,11 +73,11 @@ const hash = await client.depositETH({
 })
 ```
 
-### args.amount
+### request.amount
 
 - **Type:** `bigint`
 
-Value in wei sent with this ETH deposit transaction on the L2. Debited from the caller's L2 balance.
+Value in wei to deposit. Sent as the L1 transaction value and debited from the caller's L1 balance.
 
 ```ts
 const hash = await client.depositETH({
@@ -92,7 +89,7 @@ const hash = await client.depositETH({
 })
 ```
 
-### args.to (optional)
+### request.to (optional)
 
 - **Type:** `Address`
 
@@ -113,7 +110,7 @@ const hash = await client.depositETH({
 
 - **Type:** [`Chain`](https://viem.sh/docs/glossary/types#chain)
 
-The L2 chain to execute the transaction on.
+The L2 chain, such as `mantle`. The transaction runs on L1, the client's chain; the action takes the L1 contract addresses from this chain.
 
 ```ts
 import { mainnet } from 'viem/chains'
@@ -160,7 +157,7 @@ const hash = await client.depositETH({
   request: {
     amount: parseEther('1'),
   },
-  gas: 420_000n, // [!code focus]
+  gas: 1_000_000n, // [!code focus]
   chain: mainnet,
   targetChain: mantle,
 })

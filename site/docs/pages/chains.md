@@ -38,6 +38,8 @@ On these chains, `getTransactionReceipt` and `waitForTransactionReceipt` return 
 
 Deposit transactions keep `mint`, `ethValue`, `ethTxValue`, `isSystemTx` and `sourceHash` both in blocks fetched with `includeTransactions: true` and in `getTransaction` results.
 
+Mantle nodes also return `blockTimestamp` on transactions and on receipt logs. viem converts it to a `bigint` on logs from 2.42.1 and on transactions from 2.48.6. Before that, the field is the node's hex string and is missing from viem's types, except that viem 2.47.0 to 2.48.4 already type the transaction field as `bigint | undefined`. Use viem 2.48.6 or later if you read it.
+
 ## Block time
 
 Each chain sets `blockTime: 2_000`, Mantle's full 2 s L2 block time (not its 200 ms flashblocks). viem 2.31.0 and later derive client defaults from it, so a client created with one of these chains behaves as follows:
@@ -55,7 +57,7 @@ The withdrawal waiting actions of this package (`waitForNextL2Output`, `waitToPr
 
 viem exports Ethereum Hoodi (`hoodi` from `viem/chains`) from 2.23.14, and its multicall3 contract from 2.27.0. With an older viem, define the L1 chain yourself. Include multicall3: `getTimeToNextL2Output` and the actions built on it batch their L1 reads with it.
 
-```ts
+```ts [example.ts]
 import { publicActionsL1 } from '@mantleio/viem'
 import { mantleHoodiTestnet } from '@mantleio/viem/chains'
 import { createPublicClient, defineChain, http } from 'viem'

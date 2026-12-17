@@ -14,11 +14,12 @@ Internally calls [`getTimeToFinalize`](/actions/getTimeToFinalize) and waits the
 :::code-group
 
 ```ts [example.ts]
+import { getWithdrawals } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
-import { account, publicClientL1, publicClientL2 } from './config'
+import { publicClientL1, publicClientL2 } from './config'
 
 const receipt = await publicClientL2.getTransactionReceipt({
-  hash: '0x9a2f4283636ddeb9ac32382961b22c177c9e86dd3b283735c154f897b1a7ff4a',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const [message] = getWithdrawals(receipt)
@@ -32,7 +33,7 @@ await publicClientL1.waitToFinalize({ // [!code hl]
 ```ts [config.ts]
 import { publicActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
-import { createPublicClient, custom, http } from 'viem'
+import { createPublicClient, http } from 'viem'
 import { mainnet } from 'viem/chains'
 
 export const publicClientL1 = createPublicClient({
@@ -42,11 +43,17 @@ export const publicClientL1 = createPublicClient({
 
 export const publicClientL2 = createPublicClient({
   chain: mantle,
-  transport: custom(window.ethereum),
+  transport: http(),
 })
 ```
 
 :::
+
+## Returns
+
+`void`
+
+Resolves once the proven withdrawal can be finalized.
 
 ## Parameters
 
@@ -57,9 +64,9 @@ export const publicClientL2 = createPublicClient({
 The L2 chain.
 
 ```ts
-const { seconds } = await publicClientL1.waitToFinalize({
+await publicClientL1.waitToFinalize({
   withdrawalHash: '0x...', // [!code focus]
-  targetchain: mantle, // [!code focus]
+  targetChain: mantle, // [!code focus]
 })
 ```
 
@@ -70,9 +77,9 @@ const { seconds } = await publicClientL1.waitToFinalize({
 The withdrawal hash.
 
 ```ts
-const { seconds, timestamp } = await publicClientL1.waitToFinalize({
+await publicClientL1.waitToFinalize({
   withdrawalHash: '0x...', // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -83,13 +90,13 @@ const { seconds, timestamp } = await publicClientL1.waitToFinalize({
 
 The address of the [L2 Output Oracle contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L2OutputOracle.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
 
-If a `l2OutputOracleAddress` is provided, the `targetChain` parameter becomes optional.
+Pass `l2OutputOracleAddress` and `portalAddress` together, without `targetChain`; neither works alone.
 
 ```ts
-const { seconds } = await publicClientL1.waitToFinalize({
+await publicClientL1.waitToFinalize({
   withdrawalHash: '0x...',
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed' // [!code focus]
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed'
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address, // [!code focus]
+  portalAddress: mantle.contracts.portal[mainnet.id].address,
 })
 ```
 
@@ -98,14 +105,14 @@ const { seconds } = await publicClientL1.waitToFinalize({
 - **Type:** `Address`
 - **Default:** `targetChain.contracts.portal[chainId].address`
 
-The address of the [Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
+The address of the [Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the Portal contract specified on the `targetChain`.
 
-If a `portalAddress` is provided, the `targetChain` parameter becomes optional.
+Pass `l2OutputOracleAddress` and `portalAddress` together, without `targetChain`; neither works alone.
 
 ```ts
-const { seconds } = await publicClientL1.waitToFinalize({
+await publicClientL1.waitToFinalize({
   withdrawalHash: '0x...',
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed',
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address,
+  portalAddress: mantle.contracts.portal[mainnet.id].address, // [!code focus]
 })
 ```

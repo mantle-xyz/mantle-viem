@@ -14,7 +14,7 @@ Internally performs a contract write to the [`withdraw` function](https://github
 :::code-group
 
 ```ts [example.ts]
-import { mantle } from '@mantleio/viem'
+import { parseEther } from 'viem'
 import { account, walletClientL2 } from './config'
 
 const hash = await walletClientL2.initiateMNTWithdrawal({
@@ -28,18 +28,18 @@ const hash = await walletClientL2.initiateMNTWithdrawal({
 ```ts [config.ts]
 import { createWalletClient, custom } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { mainnet } from 'viem/chains'
+import { mantle } from '@mantleio/viem/chains'
 import { walletActionsL2 } from '@mantleio/viem'
 
 export const walletClientL2 = createWalletClient({
-  chain: mainnet,
+  chain: mantle,
   transport: custom(window.ethereum)
 }).extend(walletActionsL2())
 
 // JSON-RPC Account
 export const [account] = await walletClientL2.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -66,11 +66,10 @@ const hash = await client.initiateMNTWithdrawal({
   request: {
     amount: parseEther('1'),
   },
-  targetChain: mantle,
 })
 ```
 
-### args.amount
+### request.amount
 
 - **Type:** `bigint`
 
@@ -85,7 +84,7 @@ const hash = await client.initiateMNTWithdrawal({
 })
 ```
 
-### args.to (optional)
+### request.to (optional)
 
 - **Type:** `Address`
 
@@ -98,7 +97,6 @@ const hash = await client.initiateMNTWithdrawal({
     amount: parseEther('1'),
     to: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   },
-  targetChain: mantle,
 })
 ```
 

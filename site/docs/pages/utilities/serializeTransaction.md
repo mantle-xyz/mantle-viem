@@ -16,6 +16,7 @@ import { serializeTransaction } from '@mantleio/viem'
 
 ```ts
 import { serializeTransaction } from '@mantleio/viem'
+import { parseEther, parseGwei } from 'viem'
 
 const serialized = serializeTransaction({
   chainId: 1,
@@ -78,7 +79,7 @@ const serialized = serializeTransaction({
 
 ### signature
 
-- **Type:** `Hex`
+- **Type:** `Signature`
 
 Optional signature to include. **Ignored for deposit transactions.**
 

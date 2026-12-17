@@ -9,6 +9,8 @@ Estimates the total fee (L1 data fee + L2 execution fee + operator fee) required
 
 ## Usage
 
+The estimate simulates the transaction, so `account` must hold the `value` being sent; otherwise the estimate fails.
+
 :::code-group
 
 ```ts [example.ts]
@@ -26,13 +28,17 @@ const fee = await publicClientL2.estimateTotalFee({
 import { publicActionsL2 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 
 export const publicClientL2 = createPublicClient({
   chain: mantle,
   transport: http(),
 }).extend(publicActionsL2())
 
-export const account = '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266'
+// JSON-RPC Account
+export const [account] = await window.ethereum.request({ method: 'eth_requestAccounts' })
+// Local Account
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -115,7 +121,7 @@ const fee = await publicClientL2.estimateTotalFee({
   account,
   to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
   value: parseEther('1'),
-  gas: 21000n, // [!code focus]
+  gas: 100_000n, // [!code focus]
 })
 ```
 

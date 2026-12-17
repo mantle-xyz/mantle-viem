@@ -24,8 +24,8 @@ Here is an end-to-end overview of how to execute a deposit transaction. We will 
 
 ```ts [deposit.ts]
 import { getL2TransactionHashes } from '@mantleio/viem'
+import { parseEther } from 'viem'
 import {
-  account,
   publicClientL1,
   publicClientL2,
   walletClientL1,
@@ -36,6 +36,7 @@ const hash = await walletClientL1.depositETH({
   request: {
     amount: parseEther('1'),
   },
+  targetChain: publicClientL2.chain,
 })
 
 // Wait for the L1 transaction to be processed.
@@ -82,6 +83,7 @@ export const publicClientL2 = createPublicClient({
 import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -115,7 +117,7 @@ We will place these in a `config.ts` file.
 
 :::info
 
-The example belows how to set up a Client for either a **JSON-RPC Account (Browser Extension, WalletConnect, etc)** or **Local Account (Private Key)**
+The example below shows how to set up a Client for either a **JSON-RPC Account (Browser Extension, WalletConnect, etc)** or **Local Account (Private Key)**
 
 :::
 
@@ -155,6 +157,7 @@ export const publicClientL2 = createPublicClient({
 import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -180,7 +183,7 @@ export const publicClientL2 = createPublicClient({
 
 ### 2. Execute the Deposit Transaction
 
-Next, we will define the deposit transaction on the Mantle (L2) chain using the Clients that we created in the previous step.
+Next, we will define the deposit transaction for the Mantle (L2) chain using the Clients that we created in the previous step.
 
 In the example below, we want to deposit **1 Ether** (via `amount`) onto the Mantle chain.
 
@@ -195,15 +198,17 @@ After that, we will execute the deposit transaction on the Mainnet (L1) chain.
 :::code-group
 
 ```ts [deposit.ts]
+import { parseEther } from 'viem'
 // Import Viem Clients.
-import { account, publicClientL2, walletClientL1 } from './config'
+import { publicClientL2, walletClientL1 } from './config'
 
 // Execute the deposit transaction on the L1. // [!code focus]
-const hash = await walletClientL1.depositTransaction({ // [!code focus]
+const hash = await walletClientL1.depositETH({ // [!code focus]
   request: { // [!code focus]
     // Define deposit amount.
     amount: parseEther('1'), // [!code focus]
   }, // [!code focus]
+  targetChain: publicClientL2.chain, // [!code focus]
 }) // [!code focus]
 ```
 
@@ -219,20 +224,21 @@ export const [account] = await window.ethereum.request({
   method: 'eth_requestAccounts',
 })
 
-export const clientL1 = createClient({
-  account,
+export const publicClientL1 = createPublicClient({
   chain: mainnet,
-  transport: fallback([custom(window.ethereum), http()]),
-})
-  .extend(publicActions)
-  .extend(walletActionsL1())
-
-export const clientL2 = createClient({
-  chain: mantle,
   transport: http(),
 })
-  .extend(publicActions)
-  .extend(publicActionsL2())
+
+export const walletClientL1 = createWalletClient({
+  account,
+  chain: mainnet,
+  transport: custom(window.ethereum),
+}).extend(walletActionsL1())
+
+export const publicClientL2 = createPublicClient({
+  chain: mantle,
+  transport: http(),
+}).extend(publicActionsL2())
 ```
 
 ```ts [config.ts (Local Account)]
@@ -240,6 +246,7 @@ export const clientL2 = createClient({
 import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -276,19 +283,20 @@ When the transaction has been processed, the `amount` value (1 Ether) will be de
 :::code-group
 
 ```ts [deposit.ts]
+import { parseEther } from 'viem'
 // Import Viem Clients.
 import {
-  account,
   publicClientL1,
   publicClientL2,
   walletClientL1,
 } from './config'
 
 // Execute the deposit transaction on the L1.
-const hash = await walletClientL1.depositTransaction({
+const hash = await walletClientL1.depositETH({
   request: {
     amount: parseEther('1'),
   },
+  targetChain: publicClientL2.chain,
 })
 
 // Wait for the L1 transaction to be processed. // [!code focus]
@@ -307,20 +315,21 @@ export const [account] = await window.ethereum.request({
   method: 'eth_requestAccounts',
 })
 
-export const clientL1 = createClient({
-  account,
+export const publicClientL1 = createPublicClient({
   chain: mainnet,
-  transport: fallback([custom(window.ethereum), http()]),
-})
-  .extend(publicActions)
-  .extend(walletActionsL1())
-
-export const clientL2 = createClient({
-  chain: mantle,
   transport: http(),
 })
-  .extend(publicActions)
-  .extend(publicActionsL2())
+
+export const walletClientL1 = createWalletClient({
+  account,
+  chain: mainnet,
+  transport: custom(window.ethereum),
+}).extend(walletActionsL1())
+
+export const publicClientL2 = createPublicClient({
+  chain: mantle,
+  transport: http(),
+}).extend(publicActionsL2())
 ```
 
 ```ts [config.ts (Local Account)]
@@ -328,6 +337,7 @@ export const clientL2 = createClient({
 import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -358,19 +368,21 @@ Once we have the transaction receipt from the Mainnet (L1) chain, we can extract
 :::code-group
 
 ```ts [deposit.ts]
+import { getL2TransactionHashes } from '@mantleio/viem'
+import { parseEther } from 'viem'
 // Import Viem Clients.
 import {
-  account,
   publicClientL1,
   publicClientL2,
   walletClientL1,
 } from './config'
 
 // Execute the deposit transaction on the L1.
-const hash = await walletClientL1.depositTransaction({
+const hash = await walletClientL1.depositETH({
   request: {
     amount: parseEther('1'),
   },
+  targetChain: publicClientL2.chain,
 })
 
 // Wait for the L1 transaction to be processed.
@@ -392,20 +404,21 @@ export const [account] = await window.ethereum.request({
   method: 'eth_requestAccounts',
 })
 
-export const clientL1 = createClient({
-  account,
+export const publicClientL1 = createPublicClient({
   chain: mainnet,
-  transport: fallback([custom(window.ethereum), http()]),
-})
-  .extend(publicActions)
-  .extend(walletActionsL1())
-
-export const clientL2 = createClient({
-  chain: mantle,
   transport: http(),
 })
-  .extend(publicActions)
-  .extend(publicActionsL2())
+
+export const walletClientL1 = createWalletClient({
+  account,
+  chain: mainnet,
+  transport: custom(window.ethereum),
+}).extend(walletActionsL1())
+
+export const publicClientL2 = createPublicClient({
+  chain: mantle,
+  transport: http(),
+}).extend(publicActionsL2())
 ```
 
 ```ts [config.ts (Local Account)]
@@ -413,6 +426,7 @@ export const clientL2 = createClient({
 import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -445,19 +459,21 @@ Once the `waitForTransactionReceipt` call resolves, the transaction has been pro
 :::code-group
 
 ```ts [deposit.ts]
+import { getL2TransactionHashes } from '@mantleio/viem'
+import { parseEther } from 'viem'
 // Import Viem Clients.
 import {
-  account,
   publicClientL1,
   publicClientL2,
   walletClientL1,
 } from './config'
 
 // Execute the deposit transaction on the L1.
-const hash = await walletClientL1.depositTransaction({
+const hash = await walletClientL1.depositETH({
   request: {
     amount: parseEther('1'),
   },
+  targetChain: publicClientL2.chain,
 })
 
 // Wait for the L1 transaction to be processed.
@@ -484,20 +500,21 @@ export const [account] = await window.ethereum.request({
   method: 'eth_requestAccounts',
 })
 
-export const clientL1 = createClient({
-  account,
+export const publicClientL1 = createPublicClient({
   chain: mainnet,
-  transport: fallback([custom(window.ethereum), http()]),
-})
-  .extend(publicActions)
-  .extend(walletActionsL1())
-
-export const clientL2 = createClient({
-  chain: mantle,
   transport: http(),
 })
-  .extend(publicActions)
-  .extend(publicActionsL2())
+
+export const walletClientL1 = createWalletClient({
+  account,
+  chain: mainnet,
+  transport: custom(window.ethereum),
+}).extend(walletActionsL1())
+
+export const publicClientL2 = createPublicClient({
+  chain: mantle,
+  transport: http(),
+}).extend(publicActionsL2())
 ```
 
 ```ts [config.ts (Local Account)]
@@ -505,6 +522,7 @@ export const clientL2 = createClient({
 import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')

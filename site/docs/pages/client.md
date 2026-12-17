@@ -16,9 +16,10 @@ import { createPublicClient, http, parseEther } from 'viem'
 import { mainnet } from 'viem/chains'
 
 const client = createPublicClient({ chain: mainnet, transport: http() })
+const [account] = await window.ethereum.request({ method: 'eth_requestAccounts' })
 const request: DepositETHRequest = { amount: parseEther('0.001') }
 const gas = await estimateDepositETHGas(client, {
-  account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
+  account,
   request,
   targetChain: mantle,
 })
@@ -29,9 +30,11 @@ const gas = await estimateDepositETHGas(client, {
 ```ts
 import { walletActionsL1 } from '@mantleio/viem' // [!code hl]
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 const walletClient = createWalletClient({
+  account: privateKeyToAccount('0x...'),
   chain: mainnet,
   transport: http(),
 }).extend(walletActionsL1()) // [!code hl]

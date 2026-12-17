@@ -11,13 +11,17 @@ Internally performs a contract write to the [`finalizeWithdrawalTransaction` fun
 
 ## Usage
 
+The sample hash is a withdrawal that is already proven and finalized, so this example reverts when run as is; use the L2 transaction hash of your own withdrawal.
+
 :::code-group
 
 ```ts [example.ts]
+import { getWithdrawals } from '@mantleio/viem'
+import { getTransactionReceipt } from 'viem/actions'
 import { account, publicClientL2, walletClientL1 } from './config'
 
 const receipt = await getTransactionReceipt(publicClientL2, {
-  hash: '0xbbdd0957a82a057a76b5f093de251635ac4ddc6e2d0c4aa7fbf82d73e4e11039',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const [withdrawal] = getWithdrawals(receipt)
@@ -49,7 +53,7 @@ export const publicClientL2 = createPublicClient({
 // JSON-RPC Account
 export const [account] = await walletClientL1.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -63,10 +67,12 @@ If you do not wish to pass an `account` to every `finalizeWithdrawal`, you can a
 :::code-group
 
 ```ts [example.ts]
-import { account, publicClientL2, walletClientL1 } from './config'
+import { getWithdrawals } from '@mantleio/viem'
+import { getTransactionReceipt } from 'viem/actions'
+import { publicClientL2, walletClientL1 } from './config'
 
 const receipt = await getTransactionReceipt(publicClientL2, {
-  hash: '0xbbdd0957a82a057a76b5f093de251635ac4ddc6e2d0c4aa7fbf82d73e4e11039',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const [withdrawal] = getWithdrawals(receipt)
@@ -92,6 +98,7 @@ const [account] = await window.ethereum.request({ // [!code ++]
 
 export const walletClientL1 = createWalletClient({
   account, // [!code ++]
+  chain: mainnet,
   transport: custom(window.ethereum),
 }).extend(walletActionsL1())
 
@@ -104,13 +111,14 @@ export const publicClientL2 = createPublicClient({
 ```ts [config.ts (Local Account)]
 import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
-import { createPublicClient, createWalletClient, custom, http } from 'viem'
+import { createPublicClient, createWalletClient, http } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const walletClientL1 = createWalletClient({
   account: privateKeyToAccount('0x...'), // [!code ++]
-  transport: custom(window.ethereum),
+  chain: mainnet,
+  transport: http(),
 }).extend(walletActionsL1())
 
 export const publicClientL2 = createPublicClient({
@@ -141,7 +149,7 @@ Accepts a [JSON-RPC Account](https://viem.sh/docs/clients/wallet#json-rpc-accoun
 const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   withdrawal: {/* ... */},
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -159,7 +167,7 @@ const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   chain: mainnet, // [!code focus]
   withdrawal: {/* ... */},
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -174,7 +182,7 @@ const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   gas: 420_000n, // [!code focus]
   withdrawal: {/* ... */},
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -189,7 +197,7 @@ const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   maxFeePerGas: parseGwei('20'), // [!code focus]
   withdrawal: {/* ... */},
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -205,7 +213,7 @@ const hash = await client.finalizeWithdrawal({
   maxFeePerGas: parseGwei('20'),
   maxPriorityFeePerGas: parseGwei('2'), // [!code focus]
   withdrawal: {/* ... */},
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -220,7 +228,7 @@ const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   withdrawal: {/* ... */},
   nonce: 69, // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -231,13 +239,12 @@ const hash = await client.finalizeWithdrawal({
 
 The address of the [Mantle Optimism Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the Mantle Optimism Portal contract specified on the `targetChain`.
 
-If a `portalAddress` is provided, the `targetChain` parameter becomes optional.
+If `portalAddress` is provided, omit `targetChain` (the two are mutually exclusive).
 
 ```ts
 const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed' // [!code focus]
-  targetchain: mantle,
+  portalAddress: mantle.contracts.portal[mainnet.id].address, // [!code focus]
   withdrawal: { /* ... */ },
 })
 ```
@@ -246,21 +253,21 @@ const hash = await client.finalizeWithdrawal({
 
 - **Type:** [`Chain`](https://viem.sh/docs/glossary/types#chain)
 
-The L2 chain to execute the transaction on.
+The L2 chain, such as `mantle`. The transaction runs on L1, the client's chain; the action takes the L1 contract addresses from this chain.
 
 ```ts
-import { mainnet } from 'viem/chains'
+import { mantle } from '@mantleio/viem/chains'
 
 const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   withdrawal: {/* ... */},
-  targetchain: mantle, // [!code focus]
+  targetChain: mantle, // [!code focus]
 })
 ```
 
 ### withdrawal
 
-- **Type:** `bigint`
+- **Type:** `Withdrawal`
 
 The withdrawal.
 
@@ -269,6 +276,6 @@ const hash = await client.finalizeWithdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   gas: 420_000n,
   withdrawal: {/* ... */}, // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```

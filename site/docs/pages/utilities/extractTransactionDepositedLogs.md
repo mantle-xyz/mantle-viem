@@ -17,14 +17,12 @@ import { extractTransactionDepositedLogs } from '@mantleio/viem'
 ```ts
 import { extractTransactionDepositedLogs } from '@mantleio/viem'
 
-const receipt = await client.getTransactionReceipt({
-  hash: '0xc9c0361bc3da9cd3560e48b469d0d6aac0e633e4897895edfd26a287f7c578ec',
+const receipt = await publicClientL1.getTransactionReceipt({
+  hash: '0xac1f228e28589c958e89bae67e13266fd8e83dcbaf817d7084c648438ff1de2f',
 })
 
 const logs = extractTransactionDepositedLogs(receipt)
 // [
-//   { args: { ... }, blockHash: '0x...', eventName: 'TransactionDeposited'  },
-//   { args: { ... }, blockHash: '0x...', eventName: 'TransactionDeposited'  },
 //   { args: { ... }, blockHash: '0x...', eventName: 'TransactionDeposited'  },
 // ]
 ```
