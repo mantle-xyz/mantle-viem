@@ -1,5 +1,6 @@
 import type {
 	Account,
+	Address,
 	Chain,
 	Client,
 	DeriveChain,
@@ -199,19 +200,40 @@ export async function getWithdrawalStatus<
 		return seconds > 0 ? "waiting-to-finalize" : "ready-to-finalize";
 	}
 
-	const numProofSubmitters = await readContract(client, {
+	// The finalized state does not depend on the proof submitter, so it is read
+	// concurrently with it. Its rejection is read from the settled result below.
+	const finalized = readContract(client, {
 		abi: portal2Abi,
 		address: portalAddress,
-		functionName: "numProofSubmitters",
+		functionName: "finalizedWithdrawals",
 		args: [withdrawal.withdrawalHash],
-	}).catch(() => 1n);
+	});
+	finalized.catch(() => {});
 
-	const proofSubmitter = await readContract(client, {
-		abi: portal2Abi,
-		address: portalAddress,
-		functionName: "proofSubmitters",
-		args: [withdrawal.withdrawalHash, numProofSubmitters - 1n],
-	}).catch(() => withdrawal.sender);
+	let proofSubmitter: Address;
+	try {
+		const numProofSubmitters = await readContract(client, {
+			abi: portal2Abi,
+			address: portalAddress,
+			functionName: "numProofSubmitters",
+			args: [withdrawal.withdrawalHash],
+		}).catch(fallbackIfReverted(1n));
+
+		// Without proof submitters, the withdrawal is unproven, so the sender is
+		// checked.
+		proofSubmitter =
+			numProofSubmitters === 0n
+				? withdrawal.sender
+				: await readContract(client, {
+						abi: portal2Abi,
+						address: portalAddress,
+						functionName: "proofSubmitters",
+						args: [withdrawal.withdrawalHash, numProofSubmitters - 1n],
+					}).catch(fallbackIfReverted(withdrawal.sender));
+	} catch (error) {
+		if (await finalized.catch(() => false)) return "finalized";
+		throw error;
+	}
 
 	const [checkWithdrawalResult, finalizedResult] = await Promise.allSettled([
 		readContract(client, {
@@ -220,12 +242,7 @@ export async function getWithdrawalStatus<
 			functionName: "checkWithdrawal",
 			args: [withdrawal.withdrawalHash, proofSubmitter],
 		}),
-		readContract(client, {
-			abi: portal2Abi,
-			address: portalAddress,
-			functionName: "finalizedWithdrawals",
-			args: [withdrawal.withdrawalHash],
-		}),
+		finalized,
 	]);
 
 	if (finalizedResult.status === "fulfilled" && finalizedResult.value) {
@@ -263,4 +280,12 @@ export async function getWithdrawalStatus<
 	if (finalizedResult.status === "rejected") throw finalizedResult.reason;
 
 	return "ready-to-finalize";
+}
+
+/** Uses `fallback` when the portal reverts, and rethrows transport and other read errors. */
+function fallbackIfReverted<const fallback>(fallback: fallback) {
+	return (error: ReadContractErrorType) => {
+		if (error.cause instanceof ContractFunctionRevertedError) return fallback;
+		throw error;
+	};
 }
