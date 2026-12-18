@@ -14,12 +14,12 @@ Internally calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output) and w
 :::code-group
 
 ```ts [example.ts]
-import { account, publicClientL1, publicClientL2 } from './config'
+import { publicClientL1, publicClientL2 } from './config'
 
 const receipt = await publicClientL2.getTransactionReceipt({
-  hash: '0x7b5cedccfaf9abe6ce3d07982f57bcb9176313b019ff0fc602a0b70342fe3147',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
-const output = await publicClientL1.waitToProve({ // [!code hl]
+const { output, withdrawal } = await publicClientL1.waitToProve({ // [!code hl]
   receipt, // [!code hl]
   targetChain: publicClientL2.chain, // [!code hl]
 }) // [!code hl]
@@ -58,9 +58,9 @@ The L2 output and the withdrawal message.
 The transaction receipt.
 
 ```ts
-const output = await publicClientL1.waitToProve({
+const { output, withdrawal } = await publicClientL1.waitToProve({
   receipt, // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -71,9 +71,9 @@ const output = await publicClientL1.waitToProve({
 The L2 chain.
 
 ```ts
-const output = await publicClientL1.waitToProve({
-  l2BlockNumber,
-  targetchain: mantle, // [!code focus]
+const { output, withdrawal } = await publicClientL1.waitToProve({
+  receipt,
+  targetChain: mantle, // [!code focus]
 })
 ```
 
@@ -84,11 +84,11 @@ const output = await publicClientL1.waitToProve({
 
 The address of the [L2 Output Oracle contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L2OutputOracle.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
 
-If a `l2OutputOracleAddress` is provided, the `targetChain` parameter becomes optional.
+If `l2OutputOracleAddress` is provided, omit `targetChain` (the two are mutually exclusive).
 
 ```ts
-const output = await publicClientL1.waitToProve({
-  l2BlockNumber,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+const { output, withdrawal } = await publicClientL1.waitToProve({
+  receipt,
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address, // [!code focus]
 })
 ```

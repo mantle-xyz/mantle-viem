@@ -14,13 +14,13 @@ Internally performs a contract write to the [`withdraw` function](https://github
 :::code-group
 
 ```ts [example.ts]
-import { mantle } from '@mantleio/viem'
+import { parseEther } from 'viem'
 import { account, walletClientL2 } from './config'
 
 const hash = await walletClientL2.initiateERC20Withdrawal({
   account,
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0', // mETH on Mantle
     amount: parseEther('1'),
   },
 })
@@ -29,18 +29,18 @@ const hash = await walletClientL2.initiateERC20Withdrawal({
 ```ts [config.ts]
 import { createWalletClient, custom } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { mainnet } from 'viem/chains'
+import { mantle } from '@mantleio/viem/chains'
 import { walletActionsL2 } from '@mantleio/viem'
 
 export const walletClientL2 = createWalletClient({
-  chain: mainnet,
+  chain: mantle,
   transport: custom(window.ethereum)
 }).extend(walletActionsL2())
 
 // JSON-RPC Account
 export const [account] = await walletClientL2.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -65,14 +65,13 @@ Accepts a [JSON-RPC Account](https://viem.sh/docs/clients/wallet#json-rpc-accoun
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
-  targetChain: mantle,
 })
 ```
 
-### args.l2Token
+### request.l2Token
 
 - **Type:** `Address`
 
@@ -82,13 +81,13 @@ The L2 token contract address.
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828', // [!code focus]
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0', // [!code focus]
     amount: parseEther('1'),
   },
 })
 ```
 
-### args.amount
+### request.amount
 
 - **Type:** `bigint`
 
@@ -98,13 +97,13 @@ Amount in wei to ERC20 withdrawal from the L2 to the L1. Debited from the caller
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'), // [!code focus]
   },
 })
 ```
 
-### args.to (optional)
+### request.to (optional)
 
 - **Type:** `Address`
 
@@ -114,11 +113,10 @@ L1 Transaction recipient.
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
     to: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   },
-  targetChain: mantle,
 })
 ```
 
@@ -135,7 +133,7 @@ import { mantle } from '@mantleio/viem/chains'
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   chain: mantle, // [!code focus]
@@ -152,7 +150,7 @@ Total fee per gas (in wei), inclusive of `maxPriorityFeePerGas`.
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   maxFeePerGas: parseGwei('20'), // [!code focus]
@@ -169,7 +167,7 @@ Max priority fee per gas (in wei). Only applies to [EIP-1559 Transactions](https
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   maxFeePerGas: parseGwei('20'),
@@ -187,7 +185,7 @@ Unique number identifying this transaction.
 const hash = await client.initiateERC20Withdrawal({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   nonce: 69, // [!code focus]

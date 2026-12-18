@@ -113,6 +113,7 @@
 		"build:types": "tsc --project tsconfig.build.json --module esnext --outDir ./dist/types --emitDeclarationOnly --declaration --declarationMap",
 		"build:types-cjs": "node ./scripts/emit-cjs-types.mjs",
 		"check:package": "node ./scripts/check-package.mjs",
+		"check:docs": "node ./scripts/check-docs.mjs",
 		"release:check": "changeset status --verbose --since=origin/main",
 		"release:publish": "pnpm install && pnpm build && changeset publish",
 		"release:version": "changeset version && pnpm install --lockfile-only",

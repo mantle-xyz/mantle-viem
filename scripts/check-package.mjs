@@ -227,6 +227,46 @@ const runTsc = (cwd, tsc, config) =>
 		encoding: "utf8",
 	});
 
+/**
+ * Returns the given tarball, or packs the working tree into `work`.
+ * @param {string} root
+ * @param {string} work
+ * @param {string | undefined} tarball
+ */
+export function packTarball(root, work, tarball) {
+	return tarball
+		? resolve(tarball)
+		: join(
+				work,
+				execFileSync(
+					"npm",
+					["pack", "--ignore-scripts", "--silent", "--pack-destination", work],
+					{ cwd: root, encoding: "utf8" },
+				)
+					.trim()
+					.split("\n")
+					.pop(),
+			);
+}
+
+/**
+ * Creates a consumer project with the tarball installed as @mantleio/viem and
+ * `viemDir` linked as viem.
+ * @param {string} consumer
+ * @param {string} tarball
+ * @param {string} viemDir
+ */
+export function createConsumer(consumer, tarball, viemDir) {
+	const pkgDir = join(consumer, "node_modules/@mantleio/viem");
+	mkdirSync(pkgDir, { recursive: true });
+	execFileSync("tar", ["-xzf", tarball, "-C", pkgDir, "--strip-components=1"]);
+	symlinkSync(viemDir, join(consumer, "node_modules/viem"), "dir");
+	writeFileSync(
+		join(consumer, "package.json"),
+		'{ "name": "consumer", "private": true }\n',
+	);
+}
+
 function main() {
 	const root = fileURLToPath(new URL("..", import.meta.url));
 	const { values } = parseArgs({
@@ -244,19 +284,7 @@ function main() {
 	);
 
 	const work = mkdtempSync(join(tmpdir(), "mantle-viem-package-"));
-	const tarball = values.package
-		? resolve(values.package)
-		: join(
-				work,
-				execFileSync(
-					"npm",
-					["pack", "--ignore-scripts", "--silent", "--pack-destination", work],
-					{ cwd: root, encoding: "utf8" },
-				)
-					.trim()
-					.split("\n")
-					.pop(),
-			);
+	const tarball = packTarball(root, work, values.package);
 
 	let failed = false;
 	for (const viemDir of viemDirs) {
@@ -264,20 +292,7 @@ function main() {
 			readFileSync(join(viemDir, "package.json"), "utf8"),
 		);
 		const consumer = join(work, `consumer-viem-${version}`);
-		const pkgDir = join(consumer, "node_modules/@mantleio/viem");
-		mkdirSync(pkgDir, { recursive: true });
-		execFileSync("tar", [
-			"-xzf",
-			tarball,
-			"-C",
-			pkgDir,
-			"--strip-components=1",
-		]);
-		symlinkSync(viemDir, join(consumer, "node_modules/viem"), "dir");
-		writeFileSync(
-			join(consumer, "package.json"),
-			'{ "name": "consumer", "private": true }\n',
-		);
+		createConsumer(consumer, tarball, viemDir);
 		console.log(`\n# viem ${version} (${tarball})`);
 
 		// Runtime.
