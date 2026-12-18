@@ -578,6 +578,10 @@ const status = await publicClientL1.getWithdrawalStatus({
 ```
 :::
 
+:::tip
+This guide follows a transaction that initiates **one withdrawal**. If it initiates several, `waitToProve` still returns the first one. Select the withdrawal you want with `getWithdrawals(receipt)[n]` and use it in every step: `getWithdrawalStatus` with `logIndex: n`, `buildProveWithdrawal`, `waitToFinalize` and `finalizeWithdrawal`. See [`waitToProve`](/actions/waitToProve#returns) for an example.
+:::
+
 ### 4. Finalize Withdrawal
 
 When the withdrawal transaction has been proved, we will then need to finalize that withdrawal on the L1.
