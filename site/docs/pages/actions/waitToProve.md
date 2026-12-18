@@ -26,7 +26,7 @@ const { output, withdrawal } = await publicClientL1.waitToProve({ // [!code hl]
 ```
 
 ```ts [config.ts]
-import { publicActionsL1 } from '@mantleio/viem'
+import { publicActionsL1, publicActionsL2 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, custom, http } from 'viem'
 import { mainnet } from 'viem/chains'
@@ -38,7 +38,7 @@ export const publicClientL1 = createPublicClient({
 export const publicClientL2 = createPublicClient({
   chain: mantle,
   transport: http(),
-})
+}).extend(publicActionsL2())
 ```
 
 :::
@@ -47,7 +47,26 @@ export const publicClientL2 = createPublicClient({
 
 `WaitToProveReturnType`
 
-The L2 output and the withdrawal message.
+The L2 output and the receipt's first withdrawal message.
+
+`waitToProve` takes no `logIndex`. When the transaction initiates several withdrawals (several `MessagePassed` events), it always returns the first one. The returned `output` covers the transaction's L2 block, so you can reuse it for the other withdrawals of the transaction. To prove another one, select it with [`getWithdrawals`](/utilities/getWithdrawals) and pass it with the same `output` to [`buildProveWithdrawal`](/actions/buildProveWithdrawal):
+
+```ts
+import { getWithdrawals } from '@mantleio/viem'
+
+const withdrawal = getWithdrawals(receipt)[1] // the second withdrawal
+if (!withdrawal) throw new Error('Withdrawal not found')
+
+const { output } = await publicClientL1.waitToProve({
+  receipt,
+  targetChain: publicClientL2.chain,
+})
+
+const args = await publicClientL2.buildProveWithdrawal({
+  output,
+  withdrawal,
+})
+```
 
 ## Parameters
 

@@ -69,6 +69,8 @@ const status = await publicClientL1.getWithdrawalStatus({
 
 Which withdrawal of the receipt to check when one transaction initiates several: the 0-based index among the receipt's `MessagePassed` events (`1` is the second withdrawal), not the raw log index. A negative, non-integer or out-of-range value throws `InvalidWithdrawalLogIndexError` before any L1 request. A receipt without `MessagePassed` events throws `ReceiptContainsNoWithdrawalsError` at the default `0`, unless you pass a migrated `withdrawal`.
 
+`logIndex` only selects the withdrawal whose status is returned. It does not change the withdrawal that [`waitToProve`](/actions/waitToProve#returns) returns, which is always the receipt's first one.
+
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
