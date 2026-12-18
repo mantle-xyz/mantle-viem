@@ -2,7 +2,12 @@ import type { Client, Transport } from "viem";
 import type { Account } from "viem";
 import type { Chain, DeriveChain, GetChainParameter } from "viem";
 import type { Hash } from "viem";
-import { multicall, type MulticallErrorType } from "viem/actions";
+import {
+	getBlock,
+	type GetBlockErrorType,
+	multicall,
+	type MulticallErrorType,
+} from "viem/actions";
 import { l2OutputOracleAbi, portalAbi } from "../abis.js";
 import type { ErrorType } from "../errors/utils.js";
 import type { GetContractAddressParameter } from "../types/contract.js";
@@ -23,7 +28,10 @@ export type GetTimeToFinalizeReturnType = {
 	/** Timestamp of when the withdrawal can be finalized. */
 	timestamp: number;
 };
-export type GetTimeToFinalizeErrorType = MulticallErrorType | ErrorType;
+export type GetTimeToFinalizeErrorType =
+	| GetBlockErrorType
+	| MulticallErrorType
+	| ErrorType;
 
 const buffer = 10;
 
@@ -55,25 +63,30 @@ export async function getTimeToFinalize<
 		if (chain) return targetChain!.contracts.l2OutputOracle[chain.id].address;
 		return Object.values(targetChain!.contracts.l2OutputOracle)[0].address;
 	})();
-	const [[_outputRoot, proveTimestamp, _l2OutputIndex], period] =
-		await multicall(client, {
-			allowFailure: false,
-			contracts: [
-				{
-					abi: portalAbi,
-					address: portalAddress,
-					functionName: "provenWithdrawals",
-					args: [withdrawalHash],
-				},
-				{
-					abi: l2OutputOracleAbi,
-					address: l2OutputOracleAddress,
-					functionName: "FINALIZATION_PERIOD_SECONDS",
-				},
-			],
-		});
+	const [block, [[_outputRoot, proveTimestamp, _l2OutputIndex], period]] =
+		await Promise.all([
+			getBlock(client),
+			multicall(client, {
+				allowFailure: false,
+				contracts: [
+					{
+						abi: portalAbi,
+						address: portalAddress,
+						functionName: "provenWithdrawals",
+						args: [withdrawalHash],
+					},
+					{
+						abi: l2OutputOracleAbi,
+						address: l2OutputOracleAddress,
+						functionName: "FINALIZATION_PERIOD_SECONDS",
+					},
+				],
+			}),
+		]);
 
-	const secondsSinceProven = Date.now() / 1000 - Number(proveTimestamp);
+	// The portal checks the deadline against the block timestamp, which trails
+	// the local clock.
+	const secondsSinceProven = Number(block.timestamp - proveTimestamp);
 	const secondsToFinalize = Number(period) - secondsSinceProven;
 
 	const seconds = Math.floor(

@@ -2,11 +2,11 @@ import { createClient } from "viem";
 import { getTransactionReceipt } from "viem/actions";
 import { mainnet } from "viem/chains";
 import { afterEach, expect, test, vi } from "vitest";
+import { createFakeL1Client, oracleAddress } from "~test/src/fakeL1.js";
 import {
-	createFakeL1Client,
-	type FakeL1,
-	oracleAddress,
-} from "~test/src/fakeL1.js";
+	createFakeL1ClientWithBlocks,
+	type FakeL1WithBlocks,
+} from "~test/src/fakeL1Blocks.js";
 import { legacyMntWithdrawalReceipt } from "~test/src/legacyWithdrawals.js";
 import { createRecordingTransport } from "~test/src/recordingTransport.js";
 import { twoWithdrawalsReceipt } from "~test/src/twoWithdrawalsReceipt.js";
@@ -17,7 +17,9 @@ import {
 } from "../errors/withdrawal.js";
 import type { Withdrawal } from "../types/withdrawal.js";
 import { buildMigratedWithdrawal } from "./buildMigratedWithdrawal.js";
+import { getTimeToFinalize } from "./getTimeToFinalize.js";
 import { getWithdrawalStatus } from "./getWithdrawalStatus.js";
+import { waitToFinalize } from "./waitToFinalize.js";
 
 // A migrated (pre-Tectonic) withdrawal: its receipt has no `MessagePassed` log,
 // so the caller rebuilds it with buildMigratedWithdrawal and passes it in.
@@ -38,7 +40,10 @@ function createL2Client() {
 }
 
 async function getMigratedStatus(
-	l1: Pick<FakeL1, "outputs" | "finalizationPeriodSeconds">,
+	l1: Pick<
+		FakeL1WithBlocks,
+		"outputs" | "finalizationPeriodSeconds" | "latestBlocks"
+	>,
 	proven: { finalized: boolean } | undefined,
 ) {
 	const l2 = createL2Client();
@@ -46,7 +51,7 @@ async function getMigratedStatus(
 	const withdrawal = await buildMigratedWithdrawal(l2, { legacyTxHash });
 
 	// The portal only knows the rebuilt hash, so any other hash reads as unproven.
-	const { client } = createFakeL1Client({
+	const { client } = createFakeL1ClientWithBlocks({
 		...l1,
 		submissionInterval: 1800n,
 		l2BlockTime: 2n,
@@ -69,40 +74,39 @@ afterEach(() => {
 });
 
 test.each([
-	// [status, latest output L2 block, prove state, seconds since the prove]
+	// [status, latest output L2 block, prove state, seconds from the prove to
+	// the latest L1 block]
 	["waiting-to-prove", L2_BLOCK - 1n, undefined, 0n],
 	["ready-to-prove", L2_BLOCK, undefined, 0n],
 	["waiting-to-finalize", L2_BLOCK, { finalized: false }, 60n],
 	["ready-to-finalize", L2_BLOCK, { finalized: false }, PERIOD + 1n],
 	["finalized", L2_BLOCK, { finalized: true }, PERIOD + 1n],
 ] as const)("%s", async (expected, latestOutputBlock, proven, elapsed) => {
-	vi.useFakeTimers({ toFake: ["Date"] });
-	vi.setSystemTime(Number(PROVEN_AT + elapsed) * 1000);
 	const status = await getMigratedStatus(
 		{
 			outputs: [{ l2BlockNumber: latestOutputBlock, timestamp: PROVEN_AT }],
 			finalizationPeriodSeconds: PERIOD,
+			latestBlocks: [PROVEN_AT + elapsed],
 		},
 		proven,
 	);
 	expect(status).toBe(expected);
 });
 
-// Two hours after the prove, with the latest output a day older than the
-// prove: a hard-coded 12 h period fails the 1 h case, and counting from the
-// output time fails the 12 h case.
+// The latest L1 block two hours after the prove, with the latest output a day
+// older than the prove: a hard-coded 12 h period fails the 1 h case, and
+// counting from the output time fails the 12 h case.
 test.each([
 	["1 h", "ready-to-finalize", 3_600n],
 	["12 h", "waiting-to-finalize", 43_200n],
 ] as const)(
 	"%s finalization period from the oracle, 2 h after the prove: %s",
 	async (_, expected, period) => {
-		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(Number(PROVEN_AT + 7_200n) * 1000);
 		const status = await getMigratedStatus(
 			{
 				outputs: [{ l2BlockNumber: L2_BLOCK, timestamp: PROVEN_AT - 86_400n }],
 				finalizationPeriodSeconds: period,
+				latestBlocks: [PROVEN_AT + 7_200n],
 			},
 			{ finalized: false },
 		);
@@ -137,7 +141,7 @@ const FIRST_WITHDRAWAL_HASH =
 const SECOND_WITHDRAWAL_HASH =
 	"0x8700439205c0f27ea2f3539fd2a567d13bab44dd77eb92cd72cf04387848e759"; // 0.15616 ETH
 
-async function setupTwoWithdrawals() {
+async function setupTwoWithdrawals(latestBlock = PROVEN_AT + PERIOD + 1n) {
 	const { transport } = createRecordingTransport({
 		eth_getTransactionReceipt: twoWithdrawalsReceipt,
 	});
@@ -146,9 +150,9 @@ async function setupTwoWithdrawals() {
 		{ hash: twoWithdrawalsReceipt.transactionHash },
 	);
 	// Each status is reachable only through its own hash: the first withdrawal
-	// is ready to finalize (proven in 2023, so its period has passed), the
-	// second is finalized, and any other hash reads as "ready-to-prove".
-	const { client, calls } = createFakeL1Client({
+	// is ready to finalize (by default, the latest L1 block is past its period),
+	// the second is finalized, and any other hash reads as "ready-to-prove".
+	const { client, calls } = createFakeL1ClientWithBlocks({
 		outputs: [{ l2BlockNumber: receipt.blockNumber, timestamp: PROVEN_AT }],
 		submissionInterval: 1800n,
 		l2BlockTime: 2n,
@@ -158,6 +162,7 @@ async function setupTwoWithdrawals() {
 			[FIRST_WITHDRAWAL_HASH]: { provenTimestamp: PROVEN_AT },
 			[SECOND_WITHDRAWAL_HASH]: { provenTimestamp: PROVEN_AT, finalized: true },
 		},
+		latestBlocks: [latestBlock],
 	});
 	const getStatus = (parameters: {
 		logIndex?: number;
@@ -169,8 +174,57 @@ async function setupTwoWithdrawals() {
 			portalAddress,
 			...parameters,
 		});
-	return { calls, getStatus };
+	return { calls, client, getStatus };
 }
+
+// The status turns "ready-to-finalize" exactly when getTimeToFinalize reaches
+// 0 seconds and waitToFinalize returns without waiting: once the latest L1
+// block is strictly past the deadline, whatever the local clock says.
+test.each([
+	// [case, status, latest L1 block and local clock relative to the deadline]
+	[
+		"L1 block 6 s before the deadline, local clock 6 s past it",
+		"waiting-to-finalize",
+		-6n,
+		6n,
+	],
+	[
+		"L1 block at the deadline, local clock 12 s past it",
+		"waiting-to-finalize",
+		0n,
+		12n,
+	],
+	[
+		"L1 block 1 s past the deadline, local clock 30 s before it",
+		"ready-to-finalize",
+		1n,
+		-30n,
+	],
+] as const)(
+	"%s: %s, in step with getTimeToFinalize and waitToFinalize",
+	async (_, expected, block, local) => {
+		const deadline = PROVEN_AT + PERIOD;
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+		vi.setSystemTime(Number(deadline + local) * 1000);
+		const { client, getStatus } = await setupTwoWithdrawals(deadline + block);
+		const parameters = {
+			withdrawalHash: FIRST_WITHDRAWAL_HASH,
+			l2OutputOracleAddress: oracleAddress,
+			portalAddress,
+		} as const;
+		let returned = false;
+		waitToFinalize(client, parameters).then(() => {
+			returned = true;
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		const ready = expected === "ready-to-finalize";
+		expect(await getStatus({})).toBe(expected);
+		const { seconds } = await getTimeToFinalize(client, parameters);
+		expect(seconds === 0).toBe(ready);
+		expect(returned).toBe(ready);
+	},
+);
 
 test("logIndex selects among the receipt's MessagePassed withdrawals", async () => {
 	const { getStatus } = await setupTwoWithdrawals();
@@ -231,12 +285,13 @@ test("without MessagePassed events, only logIndex 0 uses `withdrawal`", async ()
 	const l2 = createL2Client();
 	const receipt = await getTransactionReceipt(l2, { hash: legacyTxHash });
 	const withdrawal = await buildMigratedWithdrawal(l2, { legacyTxHash });
-	const { client, calls } = createFakeL1Client({
+	const { client, calls } = createFakeL1ClientWithBlocks({
 		outputs: [{ l2BlockNumber: L2_BLOCK, timestamp: PROVEN_AT }],
 		submissionInterval: 1800n,
 		l2BlockTime: 2n,
 		finalizationPeriodSeconds: PERIOD,
 		portalVersions: { [portalAddress.toLowerCase()]: PORTAL_VERSION },
+		latestBlocks: [PROVEN_AT],
 	});
 	const getStatus = (logIndex: number) =>
 		getWithdrawalStatus(client, {

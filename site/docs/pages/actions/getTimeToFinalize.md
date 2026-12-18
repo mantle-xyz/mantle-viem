@@ -56,7 +56,7 @@ export const publicClientL2 = createPublicClient({
 `{ period: number, seconds: number, timestamp: number }`
 
 - `period` in seconds of the finalization stage (max wait time).
-- `seconds` until the transaction can be finalized.
+- `seconds` until the transaction can be finalized, measured from the timestamp of the latest L1 block.
 - `timestamp` (Unix time in milliseconds) of when the transaction can be finalized.
 
 ## Parameters

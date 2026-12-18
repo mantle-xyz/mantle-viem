@@ -1,4 +1,9 @@
-import { getTransactionReceipt, reset } from "viem/actions";
+import {
+	getTransactionReceipt,
+	mine,
+	reset,
+	setNextBlockTimestamp,
+} from "viem/actions";
 import { expect, test, vi } from "vitest";
 import { anvilMantleSepolia, anvilSepolia } from "~test/src/anvil.js";
 
@@ -33,11 +38,14 @@ test("default", async () => {
 
 	vi.useRealTimers();
 
+	// The latest block (1725589500) is 60 s after the prove (1725589440), so
+	// 300 - 60 s plus the 10 s buffer remain. The local clock only sets
+	// `timestamp`.
 	expect(time).toMatchInlineSnapshot(`
 		{
 		  "period": 300,
-		  "seconds": 14581604,
-		  "timestamp": 1725589749099,
+		  "seconds": 250,
+		  "timestamp": 1711008395099,
 		}
 	`);
 });
@@ -58,16 +66,35 @@ test("ready to finalize", async () => {
 
 	const [withdrawal] = getWithdrawals(receipt);
 
+	// The portal finalizes once the block timestamp is strictly past the prove
+	// (1725589440) plus the 300 s period. The local clock is 9 s past that
+	// deadline in both steps.
 	vi.setSystemTime(new Date(1725589749099));
 
-	const time = await getTimeToFinalize(sepoliaClient, {
+	await setNextBlockTimestamp(sepoliaClient, { timestamp: 1725589740n });
+	await mine(sepoliaClient, { blocks: 1 });
+	const atDeadline = await getTimeToFinalize(sepoliaClient, {
+		...withdrawal!,
+		targetChain: mantleSepoliaClient.chain,
+	});
+
+	await setNextBlockTimestamp(sepoliaClient, { timestamp: 1725589741n });
+	await mine(sepoliaClient, { blocks: 1 });
+	const pastDeadline = await getTimeToFinalize(sepoliaClient, {
 		...withdrawal!,
 		targetChain: mantleSepoliaClient.chain,
 	});
 
 	vi.useRealTimers();
 
-	expect(time).toMatchInlineSnapshot(`
+	expect(atDeadline).toMatchInlineSnapshot(`
+		{
+		  "period": 300,
+		  "seconds": 10,
+		  "timestamp": 1725589759099,
+		}
+	`);
+	expect(pastDeadline).toMatchInlineSnapshot(`
 		{
 		  "period": 300,
 		  "seconds": 0,
