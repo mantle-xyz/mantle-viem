@@ -33,6 +33,25 @@ function formatReceipt(rpcReceipt: { transactionHash: Hash }) {
 	return getTransactionReceipt(client, { hash: rpcReceipt.transactionHash });
 }
 
+// Formats an RPC deposit with getTransaction and with getBlock
+// (includeTransactions), which must give the same transaction.
+async function formatDeposit(rpcTransaction: object) {
+	const { client } = clientFor({
+		eth_getTransactionByHash: rpcTransaction,
+		eth_getBlockByNumber: {
+			...mantleHoodiDepositBlock,
+			transactions: [rpcTransaction],
+		},
+	});
+	const tx = await getTransaction(client, {
+		hash: mantleHoodiDepositTransaction.hash,
+	});
+	const block = await getBlock(client, { includeTransactions: true });
+	expect(block.transactions).toStrictEqual([tx]);
+	assert(tx.type === "deposit");
+	return tx;
+}
+
 const depositFields = ["depositNonce", "depositReceiptVersion"] as const;
 const arsiaFields = [
 	"l1BaseFeeScalar",
@@ -287,7 +306,8 @@ describe("deposit transactions", () => {
 			ethTxValue: 1000000000000000n,
 		});
 		// Mantle nodes omit isSystemTx unless it is true.
-		for (const tx of block.transactions) expect(tx.isSystemTx).toBeUndefined();
+		for (const tx of block.transactions)
+			expect(tx).not.toHaveProperty("isSystemTx");
 	});
 
 	test("getBlock formats only deposits as deposits (Mantle block 104,032,712)", async () => {
@@ -333,7 +353,7 @@ describe("deposit transactions", () => {
 			ethValue: 1000000000000000n,
 			ethTxValue: 1000000000000n,
 		});
-		expect(tx.isSystemTx).toBeUndefined();
+		expect(tx).not.toHaveProperty("isSystemTx");
 		// The formatted fields rebuild the on-chain transaction: with the
 		// distinct ethValue and ethTxValue in their 10-field slots, the
 		// serialization hashes to the node's transaction hash.
@@ -351,5 +371,30 @@ describe("deposit transactions", () => {
 			data: tx.input,
 		});
 		expect(keccak256(serialized)).toBe(tx.hash);
+	});
+
+	test("getTransaction and getBlock leave out an omitted isSystemTx and keep false and true", async () => {
+		// Recorded from a Mantle node, which omits isSystemTx.
+		const omitted = await formatDeposit(mantleHoodiDepositTransaction);
+		expect(omitted).not.toHaveProperty("isSystemTx");
+		for (const isSystemTx of [false, true]) {
+			const tx = await formatDeposit({
+				...mantleHoodiDepositTransaction,
+				isSystemTx,
+			});
+			expect(tx.isSystemTx).toBe(isSystemTx);
+		}
+	});
+
+	test("getTransaction and getBlock leave out an omitted mint and convert 0x0 and other values", async () => {
+		const { mint: _mint, ...withoutMint } = mantleHoodiDepositTransaction;
+		expect(await formatDeposit(withoutMint)).not.toHaveProperty("mint");
+		for (const [mint, value] of [
+			["0x0", 0n],
+			["0x2386f26fc10000", 10000000000000000n], // 0.01 MNT
+		] as const) {
+			const tx = await formatDeposit({ ...withoutMint, mint });
+			expect(tx.mint).toBe(value);
+		}
 	});
 });
