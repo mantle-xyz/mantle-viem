@@ -15,13 +15,26 @@ Internally performs a contract write to the [`depositERC20` function](https://gi
 
 ```ts [example.ts]
 import { mantle } from '@mantleio/viem/chains'
+import { erc20Abi, parseEther } from 'viem'
+import { waitForTransactionReceipt } from 'viem/actions'
+import { mainnet } from 'viem/chains'
 import { account, walletClientL1 } from './config'
+
+// User might need to update allowance for first time deposit.
+const approvalHash = await walletClientL1.writeContract({
+  account,
+  address: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa', // L1 mETH
+  abi: erc20Abi,
+  functionName: 'approve',
+  args: [mantle.contracts.l1StandardBridge[mainnet.id].address, parseEther('1')],
+})
+await waitForTransactionReceipt(walletClientL1, { hash: approvalHash })
 
 const hash = await walletClientL1.depositERC20({
   account,
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa', // mETH on Ethereum
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0', // mETH on Mantle
     amount: parseEther('1'),
   },
   targetChain: mantle,
@@ -35,10 +48,6 @@ import { mainnet } from 'viem/chains'
 import { mantle } from '@mantleio/viem/chains'
 import { walletActionsL1 } from '@mantleio/viem'
 
-import { mainnet } from 'viem/chains'
-import { mantle } from '@mantleio/viem/chains'
-import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
-
 export const walletClientL1 = createWalletClient({
   chain: mainnet,
   transport: custom(window.ethereum)
@@ -47,7 +56,7 @@ export const walletClientL1 = createWalletClient({
 // JSON-RPC Account
 export const [account] = await walletClientL1.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -72,15 +81,15 @@ Accepts a [JSON-RPC Account](https://viem.sh/docs/clients/wallet#json-rpc-accoun
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   targetChain: mantle,
 })
 ```
 
-### args.l1Token
+### request.l1Token
 
 - **Type:** `Address`
 
@@ -90,15 +99,15 @@ The L1 token contract address.
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c', // [!code focus]
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa', // [!code focus]
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   targetChain: mantle,
 })
 ```
 
-### args.l2Token
+### request.l2Token
 
 - **Type:** `Address`
 
@@ -108,33 +117,33 @@ The L2 token contract address.
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828', // [!code focus]
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0', // [!code focus]
     amount: parseEther('1'),
   },
   targetChain: mantle,
 })
 ```
 
-### args.amount
+### request.amount
 
 - **Type:** `bigint`
 
-Value in wei sent with this ERC20 deposit transaction on the L2. Debited from the caller's L2 balance.
+Amount (in the token's smallest unit) of `l1Token` to deposit. Pulled from the caller's L1 token balance, which requires an allowance to the L1StandardBridge.
 
 ```ts
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'), // [!code focus]
   },
   targetChain: mantle,
 })
 ```
 
-### args.to (optional)
+### request.to (optional)
 
 - **Type:** `Address`
 
@@ -144,8 +153,8 @@ L2 Transaction recipient.
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
     to: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   },
@@ -157,7 +166,7 @@ const hash = await client.depositERC20({
 
 - **Type:** [`Chain`](https://viem.sh/docs/glossary/types#chain)
 
-The L2 chain to execute the transaction on.
+The L2 chain, such as `mantle`. The transaction runs on L1, the client's chain; the action takes the L1 contract addresses from this chain.
 
 ```ts
 import { mainnet } from 'viem/chains'
@@ -165,8 +174,8 @@ import { mainnet } from 'viem/chains'
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   chain: mainnet,
@@ -187,8 +196,8 @@ import { mainnet } from 'viem/chains'
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   chain: mainnet, // [!code focus]
@@ -206,11 +215,11 @@ Gas limit for transaction execution on the L1.
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
-  gas: 420_000n, // [!code focus]
+  gas: 1_000_000n, // [!code focus]
   chain: mainnet,
   targetChain: mantle,
 })
@@ -226,8 +235,8 @@ Total fee per gas (in wei), inclusive of `maxPriorityFeePerGas`.
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   maxFeePerGas: parseGwei('20'), // [!code focus]
@@ -245,8 +254,8 @@ Max priority fee per gas (in wei). Only applies to [EIP-1559 Transactions](https
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   maxFeePerGas: parseGwei('20'),
@@ -265,8 +274,8 @@ Unique number identifying this transaction.
 const hash = await client.depositERC20({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266',
   request: {
-    l1Token: '0x072d71b257ECa6B60b5333626F6a55ea1B0c451c',
-    l2Token: '0x9EF6f9160Ba00B6621e5CB3217BB8b54a92B2828',
+    l1Token: '0xd5F7838F5C461fefF7FE49ea5ebaF7728bB0ADfa',
+    l2Token: '0xcDA86A272531e8640cD7F1a92c01839911B90bb0',
     amount: parseEther('1'),
   },
   nonce: 69, // [!code focus]

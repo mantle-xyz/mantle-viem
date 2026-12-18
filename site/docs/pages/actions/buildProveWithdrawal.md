@@ -9,9 +9,13 @@ Builds the transaction that proves a withdrawal was initiated on an L2. Used in 
 
 ## Usage
 
+The sample hash is a withdrawal that is already proven and finalized, so this example reverts when run as is; use the L2 transaction hash of your own withdrawal.
+
 :::code-group
 
 ```ts [example.ts]
+import { getWithdrawals } from '@mantleio/viem'
+import { getTransactionReceipt } from 'viem/actions'
 import {
   account,
   publicClientL1,
@@ -20,7 +24,7 @@ import {
 } from './config'
 
 const receipt = await getTransactionReceipt(publicClientL2, {
-  hash: '0xbbdd0957a82a057a76b5f093de251635ac4ddc6e2d0c4aa7fbf82d73e4e11039',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const [withdrawal] = getWithdrawals(receipt)
@@ -43,7 +47,7 @@ import { createPublicClient, createWalletClient, custom, http } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 import { mantle } from '@mantleio/viem/chains'
-import { publicClientL1, publicActionsL2, walletActionsL1 } from '@mantleio/viem'
+import { publicActionsL1, publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 
 
 export const walletClientL1 = createWalletClient({
@@ -64,7 +68,7 @@ export const publicClientL2 = createPublicClient({
 // JSON-RPC Account
 export const [account] = await walletClientL1.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -78,7 +82,19 @@ If you do not wish to pass an `account` to every `buildProveWithdrawal`, you can
 :::code-group
 
 ```ts [example.ts]
-import { publicClientL2, walletClientL1 } from './config'
+import { getWithdrawals } from '@mantleio/viem'
+import { getTransactionReceipt } from 'viem/actions'
+import { publicClientL1, publicClientL2, walletClientL1 } from './config'
+
+const receipt = await getTransactionReceipt(publicClientL2, {
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
+})
+
+const [withdrawal] = getWithdrawals(receipt)
+const output = await publicClientL1.getL2Output({
+  l2BlockNumber: receipt.blockNumber,
+  targetChain: publicClientL2.chain,
+})
 
 const args = await publicClientL2.buildProveWithdrawal({
   output,
@@ -89,7 +105,7 @@ const hash = await walletClientL1.proveWithdrawal(args)
 ```
 
 ```ts [config.ts (JSON-RPC Account)]
-import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
+import { publicActionsL1, publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, custom, http } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
@@ -102,8 +118,14 @@ const [account] = await window.ethereum.request({ // [!code hl]
 
 export const walletClientL1 = createWalletClient({
   account, // [!code hl]
+  chain: mainnet,
   transport: custom(window.ethereum),
 }).extend(walletActionsL1())
+
+export const publicClientL1 = createPublicClient({
+  chain: mainnet,
+  transport: http(),
+}).extend(publicActionsL1())
 
 export const publicClientL2 = createPublicClient({
   chain: mantle,
@@ -112,16 +134,22 @@ export const publicClientL2 = createPublicClient({
 ```
 
 ```ts [config.ts (Local Account)]
-import { publicActionsL2, walletActionsL1 } from '@mantleio/viem'
+import { publicActionsL1, publicActionsL2, walletActionsL1 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
-import { createPublicClient, createWalletClient, custom, http } from 'viem'
+import { createPublicClient, createWalletClient, http } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const walletClientL1 = createWalletClient({
   account: privateKeyToAccount('0x...'), // [!code hl]
-  transport: custom(window.ethereum),
+  chain: mainnet,
+  transport: http(),
 }).extend(walletActionsL1())
+
+export const publicClientL1 = createPublicClient({
+  chain: mainnet,
+  transport: http(),
+}).extend(publicActionsL1())
 
 export const publicClientL2 = createPublicClient({
   chain: mantle,

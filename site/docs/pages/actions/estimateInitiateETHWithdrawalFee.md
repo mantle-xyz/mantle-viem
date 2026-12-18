@@ -9,6 +9,8 @@ Estimates the total fee (L1 data fee + L2 execution fee + operator fee) required
 
 ## Usage
 
+The estimate simulates the withdrawal, so `account` must hold the ETH (BVM_ETH) being withdrawn and have approved the L2StandardBridge to spend it (see [`initiateETHWithdrawal`](/actions/initiateETHWithdrawal)); otherwise the estimate fails.
+
 :::code-group
 
 ```ts [example.ts]
@@ -27,13 +29,17 @@ const fee = await publicClientL2.estimateInitiateETHWithdrawalFee({
 import { publicActionsL2 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 
 export const publicClientL2 = createPublicClient({
   chain: mantle,
   transport: http(),
 }).extend(publicActionsL2())
 
-export const account = '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266'
+// JSON-RPC Account
+export const [account] = await window.ethereum.request({ method: 'eth_requestAccounts' })
+// Local Account
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -105,7 +111,7 @@ Gas limit for transaction execution on the L2.
 const fee = await publicClientL2.estimateInitiateETHWithdrawalFee({
   account,
   request: { amount: parseEther('1') },
-  gas: 21000n, // [!code focus]
+  gas: 300_000n, // [!code focus]
 })
 ```
 

@@ -1,12 +1,13 @@
-import { defineChain } from "viem";
+import { type Assign, type Chain, defineChain } from "viem";
 import { chainConfig } from "../chainConfig.js";
 
 const sourceId = 11_155_111; // sepolia
 
-export const mantleSepoliaTestnet = /*#__PURE__*/ defineChain({
+const definition = {
 	...chainConfig,
 	id: 5003,
 	name: "Mantle Sepolia Testnet",
+	blockTime: 2_000, // see mantle.ts
 	nativeCurrency: {
 		decimals: 18,
 		name: "MNT",
@@ -54,4 +55,10 @@ export const mantleSepoliaTestnet = /*#__PURE__*/ defineChain({
 	},
 	testnet: true,
 	sourceId,
-});
+} as const;
+
+// Typed with public viem types only (see mantle.ts).
+export const mantleSepoliaTestnet: Assign<
+	Chain<undefined>,
+	typeof definition
+> = /*#__PURE__*/ defineChain(definition);

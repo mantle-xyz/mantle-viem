@@ -41,10 +41,19 @@ export type OpStackRpcTransaction<pending extends boolean = boolean> = OneOf<
 >;
 
 export type OpStackRpcTransactionReceiptOverrides = {
+	depositNonce?: Quantity | undefined;
+	depositReceiptVersion?: Quantity | undefined;
 	l1GasPrice: Hex | null;
 	l1GasUsed: Hex | null;
 	l1Fee: Hex | null;
 	l1FeeScalar: `${number}` | null;
+	l1BaseFeeScalar?: Quantity | undefined;
+	l1BlobBaseFee?: Quantity | undefined;
+	l1BlobBaseFeeScalar?: Quantity | undefined;
+	operatorFeeScalar?: Quantity | undefined;
+	operatorFeeConstant?: Quantity | undefined;
+	tokenRatio?: Quantity | undefined;
+	daFootprintGasScalar?: Quantity | undefined;
 };
 export type OpStackRpcTransactionReceipt = RpcTransactionReceipt &
 	OpStackRpcTransactionReceiptOverrides;
@@ -77,10 +86,27 @@ export type OpStackTransaction<pending extends boolean = boolean> =
 	| OpStackDepositTransaction<pending>;
 
 export type OpStackTransactionReceiptOverrides = {
+	depositNonce?: bigint | undefined;
+	depositReceiptVersion?: number | undefined;
 	l1GasPrice: bigint | null;
 	l1GasUsed: bigint | null;
 	l1Fee: bigint | null;
 	l1FeeScalar: number | null;
+	// Mantle fee fields, returned on non-deposit receipts only. Values that
+	// Mantle nodes read from 16- or 32-bit fields are numbers, wider ones bigints.
+	/**
+	 * L1 base fee scalar from Arsia on. Before Arsia, reth nodes return the
+	 * legacy fee scalar here instead of `l1FeeScalar`: a 256-bit value with 6
+	 * decimals (10000n is 0.01).
+	 */
+	l1BaseFeeScalar?: bigint | undefined;
+	l1BlobBaseFee?: bigint | undefined;
+	l1BlobBaseFeeScalar?: number | undefined;
+	operatorFeeScalar?: number | undefined;
+	operatorFeeConstant?: bigint | undefined;
+	/** ETH-to-MNT price ratio that converts the L1 fee into MNT. */
+	tokenRatio?: bigint | undefined;
+	daFootprintGasScalar?: number | undefined;
 };
 export type OpStackTransactionReceipt = TransactionReceipt &
 	OpStackTransactionReceiptOverrides;

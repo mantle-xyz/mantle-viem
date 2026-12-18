@@ -48,7 +48,8 @@ export type GetTimeToNextL2OutputErrorType =
 /**
  * @param client - Client to use
  * @param parameters - {@link GetTimeToNextL2OutputParameters}
- * @returns The L2 transaction hash. {@link GetTimeToNextL2OutputReturnType}
+ * @returns The output interval, estimated wait, and optional timestamp for an
+ * L2 output covering the requested block. {@link GetTimeToNextL2OutputReturnType}
  */
 export async function getTimeToNextL2Output<
 	chain extends Chain | undefined,

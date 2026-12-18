@@ -1,7 +1,8 @@
 /* c8 ignore start */
 // Offline fake L1 used by `*.unit.test.ts`: answers `eth_call` for the
 // L2OutputOracle (directly and through Multicall3 `aggregate3`) and for the
-// portal `version()` getter. No network, no anvil, no viem retries.
+// portal `version()`, `provenWithdrawals` and `finalizedWithdrawals` getters.
+// No network, no anvil, no viem retries.
 
 import {
 	type Address,
@@ -9,12 +10,14 @@ import {
 	custom,
 	decodeFunctionData,
 	encodeAbiParameters,
+	encodeFunctionResult,
 	type Hex,
 	multicall3Abi,
 	type TransactionReceipt,
+	zeroHash,
 } from "viem";
 import { mainnet } from "viem/chains";
-import { l2OutputOracleAbi, portal2Abi } from "../../src/mantle/abis.js";
+import { l2OutputOracleAbi, portalAbi } from "../../src/mantle/abis.js";
 
 export const oracleAddress: Address =
 	"0x0000000000000000000000000000000000000a01";
@@ -32,8 +35,14 @@ export type FakeL1 = {
 	l2BlockTime: bigint;
 	/** Portal `version()` result keyed by lower-cased portal address. */
 	portalVersions?: Record<string, string> | undefined;
-	/** Throws instead of answering portal `version()` calls. */
+	/** Throws instead of answering portal calls. */
 	portalError?: Error | undefined;
+	/** L2OutputOracle `FINALIZATION_PERIOD_SECONDS`. */
+	finalizationPeriodSeconds?: bigint | undefined;
+	/** Proven withdrawals keyed by withdrawal hash; other hashes are unproven. */
+	withdrawals?:
+		| Record<Hex, { provenTimestamp: bigint; finalized?: boolean | undefined }>
+		| undefined;
 };
 
 export type RpcCall = { to: Address; functionName: string };
@@ -76,6 +85,12 @@ function answer(state: FakeL1, to: Address, data: Hex, calls: RpcCall[]): Hex {
 					functionName,
 					state.submissionInterval,
 				);
+			case "FINALIZATION_PERIOD_SECONDS":
+				return encodeOutputs(
+					l2OutputOracleAbi,
+					functionName,
+					state.finalizationPeriodSeconds,
+				);
 			case "getL2Output": {
 				const output = state.outputs[Number((args as readonly [bigint])[0])];
 				if (!output) throw new Error("fake oracle: output index out of range");
@@ -92,10 +107,32 @@ function answer(state: FakeL1, to: Address, data: Hex, calls: RpcCall[]): Hex {
 
 	const version = state.portalVersions?.[to.toLowerCase()];
 	if (version !== undefined || state.portalError) {
-		const { functionName } = decodeFunctionData({ abi: portal2Abi, data });
+		// Portal < v3 ABI; its `version()` has the same selector as `portal2Abi`'s.
+		const { functionName, args } = decodeFunctionData({ abi: portalAbi, data });
 		calls.push({ to, functionName });
 		if (state.portalError) throw state.portalError;
-		return encodeOutputs(portal2Abi, functionName, version);
+		switch (functionName) {
+			case "version":
+				return encodeOutputs(portalAbi, functionName, version);
+			case "provenWithdrawals": {
+				const proven = state.withdrawals?.[args[0]];
+				return encodeFunctionResult({
+					abi: portalAbi,
+					functionName,
+					result: proven
+						? [`0x${"11".repeat(32)}`, proven.provenTimestamp, 0n]
+						: [zeroHash, 0n, 0n],
+				});
+			}
+			case "finalizedWithdrawals":
+				return encodeOutputs(
+					portalAbi,
+					functionName,
+					state.withdrawals?.[args[0]]?.finalized ?? false,
+				);
+			default:
+				throw new Error(`fake portal: unsupported ${functionName}`);
+		}
 	}
 
 	throw new Error(`fake L1: unexpected eth_call to ${to}`);

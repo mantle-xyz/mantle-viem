@@ -14,10 +14,12 @@ Internally performs a contract write to the [`withdraw` function](https://github
 :::code-group
 
 ```ts [example.ts]
-import { mantle } from '@mantleio/viem'
+import { mantle } from '@mantleio/viem/chains'
+import { erc20Abi, parseEther } from 'viem'
+import { waitForTransactionReceipt } from 'viem/actions'
 import { account, walletClientL2 } from './config'
 
-// User might need to update allowance for first time deposit.
+// User might need to update allowance for first time withdrawal.
 const approvalHash = await walletClientL2.writeContract({
   account,
   address: '0xdeaddeaddeaddeaddeaddeaddeaddeaddead1111', // L2 ETH
@@ -25,6 +27,7 @@ const approvalHash = await walletClientL2.writeContract({
   functionName: 'approve',
   args: [mantle.contracts.l2StandardBridge.address, parseEther('1')],
 })
+await waitForTransactionReceipt(walletClientL2, { hash: approvalHash })
 
 const hash = await walletClientL2.initiateETHWithdrawal({
   account,
@@ -37,18 +40,18 @@ const hash = await walletClientL2.initiateETHWithdrawal({
 ```ts [config.ts]
 import { createWalletClient, custom } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { mainnet } from 'viem/chains'
+import { mantle } from '@mantleio/viem/chains'
 import { walletActionsL2 } from '@mantleio/viem'
 
 export const walletClientL2 = createWalletClient({
-  chain: mainnet,
+  chain: mantle,
   transport: custom(window.ethereum)
 }).extend(walletActionsL2())
 
 // JSON-RPC Account
 export const [account] = await walletClientL2.getAddresses()
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -75,11 +78,10 @@ const hash = await client.initiateETHWithdrawal({
   request: {
     amount: parseEther('1'),
   },
-  targetChain: mantle,
 })
 ```
 
-### args.amount
+### request.amount
 
 - **Type:** `bigint`
 
@@ -94,7 +96,7 @@ const hash = await client.initiateETHWithdrawal({
 })
 ```
 
-### args.to (optional)
+### request.to (optional)
 
 - **Type:** `Address`
 
@@ -107,7 +109,6 @@ const hash = await client.initiateETHWithdrawal({
     amount: parseEther('1'),
     to: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   },
-  targetChain: mantle,
 })
 ```
 

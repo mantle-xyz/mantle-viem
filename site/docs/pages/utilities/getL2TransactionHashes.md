@@ -17,13 +17,10 @@ import { getL2TransactionHashes } from '@mantleio/viem'
 ## Usage
 
 ```ts
-import {
-  extractTransactionDepositedLogs,
-  getL2TransactionHashes,
-} from '@mantleio/viem'
+import { getL2TransactionHashes } from '@mantleio/viem'
 
-const receipt = await client.getTransactionReceipt({
-  hash: '0xa08acae48f12243bccd7153c88d892673d5578cce4ee9988c0332e8bba47436b',
+const receipt = await publicClientL1.getTransactionReceipt({
+  hash: '0xac1f228e28589c958e89bae67e13266fd8e83dcbaf817d7084c648438ff1de2f',
 })
 
 const l2Hashes = getL2TransactionHashes(receipt) // [!code hl]
@@ -31,9 +28,9 @@ const l2Hashes = getL2TransactionHashes(receipt) // [!code hl]
 
 ## Returns
 
-`Hex`
+`Hex[]`
 
-The L2 transaction hash.
+The L2 transaction hashes.
 
 ## Parameters
 
@@ -44,7 +41,7 @@ The L2 transaction hash.
 An array of L1 logs.
 
 ```ts
-const l2Hashes = getL2TransactionHash({
+const l2Hashes = getL2TransactionHashes({
   logs: receipt.logs, // [!code focus]
 })
 ```

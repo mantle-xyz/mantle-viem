@@ -47,7 +47,7 @@ export type WaitForNextL2OutputErrorType =
 /**
  * @param client - Client to use
  * @param parameters - {@link WaitForNextL2OutputParameters}
- * @returns The L2 transaction hash. {@link WaitForNextL2OutputReturnType}
+ * @returns The L2 output covering the requested block. {@link WaitForNextL2OutputReturnType}
  */
 export async function waitForNextL2Output<
 	chain extends Chain | undefined,

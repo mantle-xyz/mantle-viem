@@ -17,7 +17,7 @@ import type { GetAccountParameter } from "../types/account.js";
 import type { InitiateERC20WithdrawalRequest } from "../types/withdrawal.js";
 import { parseInitWithdrawRequest } from "../utils/parseInitWithdrawRequest.js";
 
-export type EstimateInitiateWithdrawalERC20GasParameters<
+export type EstimateInitiateERC20WithdrawalGasParameters<
 	chain extends Chain | undefined = Chain | undefined,
 	account extends Account | undefined = Account | undefined,
 	chainOverride extends Chain | undefined = Chain | undefined,
@@ -40,9 +40,16 @@ export type EstimateInitiateWithdrawalERC20GasParameters<
 	GetChainParameter<chain, chainOverride> & {
 		/** L2 transaction request. */
 		request: InitiateERC20WithdrawalRequest;
-		/** Gas limit for transaction execution on the L1. */
+		/**
+		 * Optional L2 transaction gas limit passed to viem's `estimateContractGas`.
+		 * Viem may omit it from the RPC request.
+		 */
 		gas?: bigint | undefined;
 	};
+
+export type {
+	EstimateInitiateERC20WithdrawalGasParameters as EstimateInitiateWithdrawalERC20GasParameters,
+};
 
 export type EstimateInitiateERC20WithdrawalGasReturnType = bigint;
 
@@ -53,15 +60,15 @@ export type EstimateInitiateERC20WithdrawalGasErrorType =
 /**
  * @param client - Client to use
  * @param parameters - {@link EstimateInitiateERC20WithdrawalGasParameters}
- * @returns The L1 transaction hash. {@link EstimateInitiateERC20WithdrawalGasReturnType}
+ * @returns Estimated gas units for initiating the withdrawal on L2. {@link EstimateInitiateERC20WithdrawalGasReturnType}
  */
-export async function estimateInitiateERC20Withdrawal<
+export async function estimateInitiateERC20WithdrawalGas<
 	chain extends Chain | undefined,
 	account extends Account | undefined,
 	chainOverride extends Chain | undefined = undefined,
 >(
 	client: Client<Transport, chain, account>,
-	parameters: EstimateInitiateWithdrawalERC20GasParameters<
+	parameters: EstimateInitiateERC20WithdrawalGasParameters<
 		chain,
 		account,
 		chainOverride
@@ -104,3 +111,7 @@ export async function estimateInitiateERC20Withdrawal<
 	>;
 	return estimateContractGas(client, params as any);
 }
+
+/** @deprecated Use `estimateInitiateERC20WithdrawalGas` instead. */
+export const estimateInitiateERC20Withdrawal =
+	estimateInitiateERC20WithdrawalGas;

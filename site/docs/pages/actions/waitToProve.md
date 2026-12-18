@@ -14,19 +14,19 @@ Internally calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output) and w
 :::code-group
 
 ```ts [example.ts]
-import { account, publicClientL1, publicClientL2 } from './config'
+import { publicClientL1, publicClientL2 } from './config'
 
 const receipt = await publicClientL2.getTransactionReceipt({
-  hash: '0x7b5cedccfaf9abe6ce3d07982f57bcb9176313b019ff0fc602a0b70342fe3147',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
-const output = await publicClientL1.waitToProve({ // [!code hl]
+const { output, withdrawal } = await publicClientL1.waitToProve({ // [!code hl]
   receipt, // [!code hl]
   targetChain: publicClientL2.chain, // [!code hl]
 }) // [!code hl]
 ```
 
 ```ts [config.ts]
-import { publicActionsL1 } from '@mantleio/viem'
+import { publicActionsL1, publicActionsL2 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, custom, http } from 'viem'
 import { mainnet } from 'viem/chains'
@@ -38,7 +38,7 @@ export const publicClientL1 = createPublicClient({
 export const publicClientL2 = createPublicClient({
   chain: mantle,
   transport: http(),
-})
+}).extend(publicActionsL2())
 ```
 
 :::
@@ -47,7 +47,26 @@ export const publicClientL2 = createPublicClient({
 
 `WaitToProveReturnType`
 
-The L2 output and the withdrawal message.
+The L2 output and the receipt's first withdrawal message.
+
+`waitToProve` takes no `logIndex`. When the transaction initiates several withdrawals (several `MessagePassed` events), it always returns the first one. The returned `output` covers the transaction's L2 block, so you can reuse it for the other withdrawals of the transaction. To prove another one, select it with [`getWithdrawals`](/utilities/getWithdrawals) and pass it with the same `output` to [`buildProveWithdrawal`](/actions/buildProveWithdrawal):
+
+```ts
+import { getWithdrawals } from '@mantleio/viem'
+
+const withdrawal = getWithdrawals(receipt)[1] // the second withdrawal
+if (!withdrawal) throw new Error('Withdrawal not found')
+
+const { output } = await publicClientL1.waitToProve({
+  receipt,
+  targetChain: publicClientL2.chain,
+})
+
+const args = await publicClientL2.buildProveWithdrawal({
+  output,
+  withdrawal,
+})
+```
 
 ## Parameters
 
@@ -58,9 +77,9 @@ The L2 output and the withdrawal message.
 The transaction receipt.
 
 ```ts
-const output = await publicClientL1.waitToProve({
+const { output, withdrawal } = await publicClientL1.waitToProve({
   receipt, // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -71,9 +90,9 @@ const output = await publicClientL1.waitToProve({
 The L2 chain.
 
 ```ts
-const output = await publicClientL1.waitToProve({
-  l2BlockNumber,
-  targetchain: mantle, // [!code focus]
+const { output, withdrawal } = await publicClientL1.waitToProve({
+  receipt,
+  targetChain: mantle, // [!code focus]
 })
 ```
 
@@ -84,11 +103,11 @@ const output = await publicClientL1.waitToProve({
 
 The address of the [L2 Output Oracle contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L2OutputOracle.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
 
-If a `l2OutputOracleAddress` is provided, the `targetChain` parameter becomes optional.
+If `l2OutputOracleAddress` is provided, omit `targetChain` (the two are mutually exclusive).
 
 ```ts
-const output = await publicClientL1.waitToProve({
-  l2BlockNumber,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+const { output, withdrawal } = await publicClientL1.waitToProve({
+  receipt,
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address, // [!code focus]
 })
 ```

@@ -35,7 +35,7 @@ bun i @mantleio/viem
 
 Firstly, set up your [Client](https://viem.sh/docs/clients/intro) with a desired [Transport](https://viem.sh/docs/clients/intro) & Mantle Chain from mantle-viem.
 
-```ts
+```ts [example.ts]
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, http } from 'viem'
 
@@ -50,7 +50,7 @@ const client = createPublicClient({
 
 Now that you have a Client set up, you can extend it with Mantle Actions.
 
-```ts
+```ts [example.ts]
 import { publicActionsL2 } from '@mantleio/viem' // [!code hl]
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, http } from 'viem'
@@ -71,9 +71,9 @@ import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, http, parseEther } from 'viem'
 
 const client = createPublicClient({
-  chain: mainnet,
+  chain: mantle,
   transport: http(),
 }).extend(publicActionsL2())
 
-const args = await publicClient.buildProveWithdrawal({/* ... */}) // [!code hl]
+const args = await client.buildProveWithdrawal({/* ... */}) // [!code hl]
 ```

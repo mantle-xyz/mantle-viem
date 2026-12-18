@@ -1,5 +1,6 @@
 import type {
 	Account,
+	Address,
 	Chain,
 	Client,
 	DeriveChain,
@@ -14,6 +15,8 @@ import type { TransactionReceipt } from "viem";
 import type { OneOf } from "viem";
 import { portal2Abi, portalAbi } from "../abis.js";
 import {
+	InvalidWithdrawalLogIndexError,
+	type InvalidWithdrawalLogIndexErrorType,
 	LatestL2OutputNotReadyError,
 	ReceiptContainsNoWithdrawalsError,
 	type ReceiptContainsNoWithdrawalsErrorType,
@@ -48,12 +51,20 @@ export type GetWithdrawalStatusParameters<
 	OneOf<
 		GetContractAddressParameter<_derivedChain, "l2OutputOracle" | "portal">
 	> & {
+		/**
+		 * The relative index of the withdrawal in the transaction receipt logs:
+		 * the 0-based position among the receipt's `MessagePassed` withdrawals
+		 * (`1` selects the second one), not the raw log index.
+		 * @default 0
+		 */
+		logIndex?: number | undefined;
 		receipt: TransactionReceipt;
 		/**
-		 * The withdrawal to check. Only required when `receipt` contains no
-		 * `MessagePassed` event — i.e. a migrated / pre-Tectonic withdrawal
-		 * reconstructed via `buildMigratedWithdrawal`. For normal withdrawals it
-		 * is parsed from the receipt and this can be omitted.
+		 * For pre-Tectonic withdrawals, use `buildMigratedWithdrawal` with
+		 * `legacyTxHash: receipt.transactionHash`. The caller must ensure that the
+		 * withdrawal and receipt refer to the same L2 transaction.
+		 * Only used when the receipt has no `MessagePassed` event and `logIndex`
+		 * is 0 (the default).
 		 */
 		withdrawal?: Withdrawal | undefined;
 	};
@@ -68,6 +79,7 @@ export type GetWithdrawalStatusErrorType =
 	| GetL2OutputErrorType
 	| GetTimeToFinalizeErrorType
 	| GetWithdrawalsErrorType
+	| InvalidWithdrawalLogIndexErrorType
 	| ReadContractErrorType
 	| ReceiptContainsNoWithdrawalsErrorType
 	| ErrorType;
@@ -87,6 +99,7 @@ export async function getWithdrawalStatus<
 ): Promise<GetWithdrawalStatusReturnType> {
 	const {
 		chain = client.chain,
+		logIndex = 0,
 		receipt,
 		targetChain: targetChain_,
 	} = parameters;
@@ -99,17 +112,32 @@ export async function getWithdrawalStatus<
 		return Object.values(targetChain.contracts.portal)[0].address;
 	})();
 
-	const [parsedWithdrawal] = getWithdrawals(receipt);
-	// Fall back to a caller-supplied withdrawal when the receipt has no
-	// `MessagePassed` event (migrated / pre-Tectonic withdrawals, reconstructed
-	// via `buildMigratedWithdrawal`).
-	const withdrawal = parsedWithdrawal ?? parameters.withdrawal;
-
-	if (!withdrawal) {
-		throw new ReceiptContainsNoWithdrawalsError({
-			hash: receipt.transactionHash,
-		});
-	}
+	const withdrawal = (() => {
+		const withdrawals = getWithdrawals(receipt);
+		// Fall back to a caller-supplied withdrawal only when the receipt has no
+		// `MessagePassed` event (migrated / pre-Tectonic withdrawals, reconstructed
+		// via `buildMigratedWithdrawal`) and the default withdrawal is selected.
+		if (withdrawals.length === 0 && logIndex === 0) {
+			if (parameters.withdrawal) return parameters.withdrawal;
+			throw new ReceiptContainsNoWithdrawalsError({
+				hash: receipt.transactionHash,
+			});
+		}
+		// Checked before indexing: as array keys, JavaScript values such as "1",
+		// 1n or "length" would also return something.
+		if (
+			!Number.isInteger(logIndex) ||
+			logIndex < 0 ||
+			logIndex >= withdrawals.length
+		) {
+			throw new InvalidWithdrawalLogIndexError({
+				count: withdrawals.length,
+				hash: receipt.transactionHash,
+				logIndex,
+			});
+		}
+		return withdrawals[logIndex]!;
+	})();
 
 	const portalVersion = await getPortalVersion(
 		client,
@@ -172,19 +200,40 @@ export async function getWithdrawalStatus<
 		return seconds > 0 ? "waiting-to-finalize" : "ready-to-finalize";
 	}
 
-	const numProofSubmitters = await readContract(client, {
+	// The finalized state does not depend on the proof submitter, so it is read
+	// concurrently with it. Its rejection is read from the settled result below.
+	const finalized = readContract(client, {
 		abi: portal2Abi,
 		address: portalAddress,
-		functionName: "numProofSubmitters",
+		functionName: "finalizedWithdrawals",
 		args: [withdrawal.withdrawalHash],
-	}).catch(() => 1n);
+	});
+	finalized.catch(() => {});
 
-	const proofSubmitter = await readContract(client, {
-		abi: portal2Abi,
-		address: portalAddress,
-		functionName: "proofSubmitters",
-		args: [withdrawal.withdrawalHash, numProofSubmitters - 1n],
-	}).catch(() => withdrawal.sender);
+	let proofSubmitter: Address;
+	try {
+		const numProofSubmitters = await readContract(client, {
+			abi: portal2Abi,
+			address: portalAddress,
+			functionName: "numProofSubmitters",
+			args: [withdrawal.withdrawalHash],
+		}).catch(fallbackIfReverted(1n));
+
+		// Without proof submitters, the withdrawal is unproven, so the sender is
+		// checked.
+		proofSubmitter =
+			numProofSubmitters === 0n
+				? withdrawal.sender
+				: await readContract(client, {
+						abi: portal2Abi,
+						address: portalAddress,
+						functionName: "proofSubmitters",
+						args: [withdrawal.withdrawalHash, numProofSubmitters - 1n],
+					}).catch(fallbackIfReverted(withdrawal.sender));
+	} catch (error) {
+		if (await finalized.catch(() => false)) return "finalized";
+		throw error;
+	}
 
 	const [checkWithdrawalResult, finalizedResult] = await Promise.allSettled([
 		readContract(client, {
@@ -193,12 +242,7 @@ export async function getWithdrawalStatus<
 			functionName: "checkWithdrawal",
 			args: [withdrawal.withdrawalHash, proofSubmitter],
 		}),
-		readContract(client, {
-			abi: portal2Abi,
-			address: portalAddress,
-			functionName: "finalizedWithdrawals",
-			args: [withdrawal.withdrawalHash],
-		}),
+		finalized,
 	]);
 
 	if (finalizedResult.status === "fulfilled" && finalizedResult.value) {
@@ -236,4 +280,12 @@ export async function getWithdrawalStatus<
 	if (finalizedResult.status === "rejected") throw finalizedResult.reason;
 
 	return "ready-to-finalize";
+}
+
+/** Uses `fallback` when the portal reverts, and rethrows transport and other read errors. */
+function fallbackIfReverted<const fallback>(fallback: fallback) {
+	return (error: ReadContractErrorType) => {
+		if (error.cause instanceof ContractFunctionRevertedError) return fallback;
+		throw error;
+	};
 }
