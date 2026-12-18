@@ -38,7 +38,7 @@ On these chains, `getTransactionReceipt` and `waitForTransactionReceipt` return 
 
 Deposit transactions keep `mint`, `ethValue`, `ethTxValue`, `isSystemTx` and `sourceHash` both in blocks fetched with `includeTransactions: true` and in `getTransaction` results.
 
-Mantle nodes also return `blockTimestamp` on transactions and on receipt logs. viem converts it to a `bigint` on logs from 2.42.1 and on transactions from 2.48.6. Before that, the field is the node's hex string and is missing from viem's types, except that viem 2.47.0 to 2.48.4 already type the transaction field as `bigint | undefined`. Use viem 2.48.6 or later if you read it.
+Mantle nodes may return `blockTimestamp` on transactions and receipt logs. viem converts this field from a hexadecimal string to a `bigint` starting with version 2.42.1 for receipt logs and 2.48.6 for transactions. From these versions, the corresponding field is typed as `bigint | undefined`. Earlier versions leave the value as a hexadecimal string when present and omit the field from the corresponding type. We recommend using viem 2.48.6 or later when reading this field.
 
 ## Block time
 
