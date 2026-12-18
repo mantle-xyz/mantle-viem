@@ -25,16 +25,13 @@ export const formatters = {
 					transaction as RpcTransaction,
 				) as OpStackTransaction;
 				if (formatted.typeHex === "0x7e") {
-					formatted.isSystemTx = transaction.isSystemTx;
 					if (transaction.ethValue !== undefined) {
 						formatted.ethValue = hexToBigInt(transaction.ethValue);
 					}
 					if (transaction.ethTxValue !== undefined) {
 						formatted.ethTxValue = hexToBigInt(transaction.ethTxValue);
 					}
-					formatted.mint = transaction.mint
-						? hexToBigInt(transaction.mint)
-						: undefined;
+					if (transaction.mint) formatted.mint = hexToBigInt(transaction.mint);
 					formatted.sourceHash = transaction.sourceHash;
 					formatted.type = "deposit";
 				}
@@ -50,14 +47,13 @@ export const formatters = {
 		format(args: OpStackRpcTransaction): OpStackTransaction {
 			const transaction = {} as OpStackTransaction;
 			if (args.type === "0x7e") {
-				transaction.isSystemTx = args.isSystemTx;
 				if (args.ethValue !== undefined) {
 					transaction.ethValue = hexToBigInt(args.ethValue);
 				}
 				if (args.ethTxValue !== undefined) {
 					transaction.ethTxValue = hexToBigInt(args.ethTxValue);
 				}
-				transaction.mint = args.mint ? hexToBigInt(args.mint) : undefined;
+				if (args.mint) transaction.mint = hexToBigInt(args.mint);
 				transaction.sourceHash = args.sourceHash;
 				transaction.type = "deposit";
 			}
