@@ -337,6 +337,70 @@ describe("deposit transactions", () => {
 				expect(tx).not.toHaveProperty(field);
 	});
 
+	// The same Hoodi deposit read two ways. `block.transactions[8]` and
+	// `mantleHoodiDepositTransaction` are the same transaction, so the block
+	// formatter and the transaction formatter have to agree field by field.
+	const depositShape = [
+		"type",
+		"sourceHash",
+		"mint",
+		"ethValue",
+		"ethTxValue",
+		"isSystemTx",
+	] as const;
+
+	test("getBlock and getTransaction format the same deposit identically", async () => {
+		const { client: blockClient } = clientFor({
+			eth_getBlockByNumber: mantleHoodiDepositBlock,
+		});
+		const block = await getBlock(blockClient, {
+			blockNumber: 7220495n,
+			includeTransactions: true,
+		});
+		const fromBlock = block.transactions.find(
+			(tx) => tx.hash === mantleHoodiDepositTransaction.hash,
+		);
+		assert(fromBlock);
+
+		const { client: txClient } = clientFor({
+			eth_getTransactionByHash: mantleHoodiDepositTransaction,
+		});
+		const fromHash = await getTransaction(txClient, {
+			hash: mantleHoodiDepositTransaction.hash,
+		});
+
+		for (const field of depositShape) {
+			expect(field in fromBlock).toBe(field in fromHash);
+			expect(fromBlock[field]).toBe(fromHash[field]);
+		}
+	});
+
+	test("includeTransactions false keeps the node's hashes, and an empty block formats", async () => {
+		const hashes = mantleHoodiDepositBlock.transactions.map((tx) => tx.hash);
+		const { client, requests } = clientFor({
+			eth_getBlockByNumber: {
+				...mantleHoodiDepositBlock,
+				transactions: hashes,
+			},
+		});
+		const block = await getBlock(client, { blockNumber: 7220495n });
+		expect(requests).toEqual([
+			{ method: "eth_getBlockByNumber", params: ["0x6e2d0f", false] },
+		]);
+		expect(block.transactions).toEqual(hashes);
+		expect(block.stateRoot).toBe(mantleHoodiDepositBlock.stateRoot);
+
+		const { client: emptyClient } = clientFor({
+			eth_getBlockByNumber: { ...mantleHoodiDepositBlock, transactions: [] },
+		});
+		const empty = await getBlock(emptyClient, {
+			blockNumber: 7220495n,
+			includeTransactions: true,
+		});
+		expect(empty.transactions).toEqual([]);
+		expect(empty.stateRoot).toBe(block.stateRoot);
+	});
+
 	test("getTransaction keeps ethValue and ethTxValue (Mantle Hoodi)", async () => {
 		const { client } = clientFor({
 			eth_getTransactionByHash: mantleHoodiDepositTransaction,

@@ -114,6 +114,7 @@
 		"build:types-cjs": "node ./scripts/emit-cjs-types.mjs",
 		"check:package": "node ./scripts/check-package.mjs",
 		"check:docs": "node ./scripts/check-docs.mjs",
+		"check:exports": "node ./scripts/check-exports.mjs",
 		"release:check": "changeset status --verbose --since=origin/main",
 		"release:publish": "pnpm install && pnpm build && changeset publish",
 		"release:version": "changeset version && pnpm install --lockfile-only",

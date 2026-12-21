@@ -22,7 +22,7 @@ const mantleClient = createClient({
 	transport: http(anvilMantle.forkUrl),
 }).extend(publicActions);
 
-test.skip("waiting-to-prove", async () => {
+test("waiting-to-prove", async () => {
 	await reset(sepoliaClient, {
 		blockNumber: 6626261n,
 		jsonRpcUrl: anvilSepolia.forkUrl,

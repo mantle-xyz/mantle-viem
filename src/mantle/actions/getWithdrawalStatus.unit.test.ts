@@ -1,6 +1,7 @@
 import {
 	type Address,
 	BaseError,
+	type Chain,
 	createClient,
 	custom,
 	decodeFunctionData,
@@ -11,9 +12,13 @@ import {
 	parseAbi,
 } from "viem";
 import { getTransactionReceipt } from "viem/actions";
-import { mainnet } from "viem/chains";
+import { mainnet, sepolia } from "viem/chains";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { createFakeL1Client, oracleAddress } from "~test/src/fakeL1.js";
+import {
+	createFakeL1Client,
+	networkFaults,
+	oracleAddress,
+} from "~test/src/fakeL1.js";
 import {
 	createFakeL1ClientWithBlocks,
 	type FakeL1WithBlocks,
@@ -153,7 +158,10 @@ const FIRST_WITHDRAWAL_HASH =
 const SECOND_WITHDRAWAL_HASH =
 	"0x8700439205c0f27ea2f3539fd2a567d13bab44dd77eb92cd72cf04387848e759"; // 0.15616 ETH
 
-async function setupTwoWithdrawals(latestBlock = PROVEN_AT + PERIOD + 1n) {
+async function setupTwoWithdrawals(
+	latestBlock = PROVEN_AT + PERIOD + 1n,
+	state: Partial<FakeL1WithBlocks> = {},
+) {
 	const { transport } = createRecordingTransport({
 		eth_getTransactionReceipt: twoWithdrawalsReceipt,
 	});
@@ -175,6 +183,7 @@ async function setupTwoWithdrawals(latestBlock = PROVEN_AT + PERIOD + 1n) {
 			[SECOND_WITHDRAWAL_HASH]: { provenTimestamp: PROVEN_AT, finalized: true },
 		},
 		latestBlocks: [latestBlock],
+		...state,
 	});
 	const getStatus = (parameters: {
 		logIndex?: number;
@@ -245,25 +254,42 @@ test("logIndex selects among the receipt's MessagePassed withdrawals", async () 
 	expect(await getStatus({ logIndex: 1 })).toBe("finalized");
 });
 
-test.each([-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2])(
-	"logIndex %s throws before any L1 call",
-	async (logIndex) => {
-		const { calls, getStatus } = await setupTwoWithdrawals();
-		const error = await getStatus({ logIndex }).catch((e) => e);
-		expect(error).toBeInstanceOf(InvalidWithdrawalLogIndexError);
-		expect(error.shortMessage).toBe(
-			`Invalid logIndex ${logIndex}: the transaction receipt with hash "${twoWithdrawalsReceipt.transactionHash}" contains 2 withdrawal(s).`,
-		);
-		expect(calls).toEqual([]);
-	},
-);
+test.each([
+	-1,
+	0.5,
+	Number.NaN,
+	Number.POSITIVE_INFINITY,
+	Number.NEGATIVE_INFINITY,
+	Number.MAX_SAFE_INTEGER,
+	2,
+])("logIndex %s throws before any L1 call", async (logIndex) => {
+	const { calls, getStatus } = await setupTwoWithdrawals();
+	const error = await getStatus({ logIndex }).catch((e) => e);
+	expect(error).toBeInstanceOf(InvalidWithdrawalLogIndexError);
+	expect(error.shortMessage).toBe(
+		`Invalid logIndex ${logIndex}: the transaction receipt with hash "${twoWithdrawalsReceipt.transactionHash}" contains 2 withdrawal(s).`,
+	);
+	expect(calls).toEqual([]);
+});
+
+// `Number.isInteger(-0)` is true and `-0 < 0` is false, so -0 passes every
+// guard and indexes as 0 instead of being rejected.
+test("logIndex -0 selects the first withdrawal", async () => {
+	const { getStatus } = await setupTwoWithdrawals();
+	expect(await getStatus({ logIndex: -0 })).toBe("ready-to-finalize");
+});
 
 // JavaScript callers can pass any value. Used as array keys, "1" and 1n would
 // pick the second withdrawal and "length" would return the count.
 test.each([
 	["1", "1 (string)"],
 	["length", "length (string)"],
+	["0", "0 (string)"],
 	[1n, "1 (bigint)"],
+	[null, "null (object)"],
+	[true, "true (boolean)"],
+	[{}, "[object Object] (object)"],
+	[[], " (object)"],
 ])(
 	"non-number logIndex %s throws before any L1 call",
 	async (logIndex, shown) => {
@@ -509,3 +535,145 @@ describe("Portal v3+: proof submitter reads", () => {
 		},
 	);
 });
+// `logIndex = 0` is a destructuring default, so it only fires for `undefined`.
+// An explicit `null` survives into the `withdrawals.length === 0 && logIndex
+// === 0` guard, fails it, and is then rejected by `Number.isInteger`: the
+// migrated withdrawal throws even though `withdrawal` was supplied, and the
+// message sends the caller looking for a log index they never set.
+test("logIndex null defeats the `withdrawal` fallback that undefined allows", async () => {
+	const l2 = createL2Client();
+	const receipt = await getTransactionReceipt(l2, { hash: legacyTxHash });
+	const withdrawal = await buildMigratedWithdrawal(l2, { legacyTxHash });
+	// `getTimeToFinalize` now reads the latest L1 block, so the stub must answer
+	// `eth_getBlockByNumber` as well.
+	const { client, calls } = createFakeL1ClientWithBlocks({
+		outputs: [{ l2BlockNumber: L2_BLOCK, timestamp: PROVEN_AT }],
+		submissionInterval: 1800n,
+		l2BlockTime: 2n,
+		finalizationPeriodSeconds: PERIOD,
+		portalVersions: { [portalAddress.toLowerCase()]: PORTAL_VERSION },
+		latestBlocks: [PROVEN_AT + PERIOD + 1n],
+	});
+	const getStatus = (logIndex: number | null | undefined) =>
+		getWithdrawalStatus(client, {
+			receipt,
+			withdrawal,
+			logIndex: logIndex as number | undefined,
+			l2OutputOracleAddress: oracleAddress,
+			portalAddress,
+		});
+
+	expect(await getStatus(undefined)).toBe("ready-to-prove");
+	const callsAfterUndefined = calls.length;
+
+	const error = await getStatus(null).catch((e) => e);
+	expect(error).toBeInstanceOf(InvalidWithdrawalLogIndexError);
+	expect(error.shortMessage).toBe(
+		`Invalid logIndex null (object): the transaction receipt with hash "${legacyTxHash}" contains 0 withdrawal(s).`,
+	);
+	expect(calls).toHaveLength(callsAfterUndefined);
+});
+
+const PORTAL_A: Address = "0x00000000000000000000000000000000000000a1";
+const PORTAL_B: Address = "0x00000000000000000000000000000000000000b2";
+
+// Object keys that look like array indices iterate in ascending numeric order,
+// so `Object.values(portal)[0]` is the lowest chain id regardless of the order
+// the settlement chains are written in.
+const twoSettlementChains = {
+	...mantle,
+	contracts: {
+		...mantle.contracts,
+		portal: {
+			[sepolia.id]: { address: PORTAL_B },
+			[mainnet.id]: { address: PORTAL_A },
+		},
+	},
+};
+
+/** The portal the version read actually went to, whatever happens after it. */
+async function portalReadBy(
+	clientChain: Chain | null,
+	parameters: Record<string, unknown>,
+) {
+	const l2 = createL2Client();
+	const receipt = await getTransactionReceipt(l2, { hash: legacyTxHash });
+	const withdrawal = await buildMigratedWithdrawal(l2, { legacyTxHash });
+	const { client, calls } = createFakeL1Client(
+		{
+			outputs: [{ l2BlockNumber: L2_BLOCK, timestamp: PROVEN_AT }],
+			submissionInterval: 1800n,
+			l2BlockTime: 2n,
+			finalizationPeriodSeconds: PERIOD,
+			portalVersions: {
+				[PORTAL_A.toLowerCase()]: PORTAL_VERSION,
+				[PORTAL_B.toLowerCase()]: PORTAL_VERSION,
+			},
+		},
+		{ chain: clientChain },
+	);
+	// `version()` is read before anything else; the oracle reads that follow are
+	// not configured here and are allowed to reject.
+	await getWithdrawalStatus(client, {
+		receipt,
+		withdrawal,
+		...parameters,
+	} as never).catch(() => {});
+	return calls.find((call) => call.functionName === "version")?.to;
+}
+
+test("portalAddress wins over the target chain's portal", async () => {
+	const to = await portalReadBy(mainnet, {
+		portalAddress: PORTAL_B,
+		l2OutputOracleAddress: oracleAddress,
+		targetChain: twoSettlementChains,
+	});
+	expect(to).toBe(PORTAL_B);
+});
+
+test("without portalAddress, the client's chain id selects the portal", async () => {
+	const to = await portalReadBy(sepolia, { targetChain: twoSettlementChains });
+	expect(to).toBe(PORTAL_B);
+});
+
+test("without a client chain, the lowest settlement chain id is used", async () => {
+	const to = await portalReadBy(null, { targetChain: twoSettlementChains });
+	expect(to).toBe(PORTAL_A);
+});
+
+// Every L1 read the < v3 path makes, one at a time. `latestOutputIndex`,
+// `L2_BLOCK_TIME` and `SUBMISSION_INTERVAL` are left out: they are read by
+// getTimeToNextL2Output, which has its own tests.
+const LEGACY_READ_POINTS = [
+	"version",
+	"getL2Output",
+	"provenWithdrawals",
+	"finalizedWithdrawals",
+	"FINALIZATION_PERIOD_SECONDS",
+] as const;
+
+const faultRounds = LEGACY_READ_POINTS.flatMap((functionName) =>
+	networkFaults.map(
+		([label, makeError]) => [functionName, label, makeError] as const,
+	),
+);
+
+test.each(faultRounds)(
+	"legacy portal: %s failing with %s rejects instead of resolving",
+	async (functionName, _, makeError) => {
+		const healthy = await setupTwoWithdrawals();
+		expect(await healthy.getStatus({})).toBe("ready-to-finalize");
+
+		const { getStatus } = await setupTwoWithdrawals(undefined, {
+			faults: { [functionName]: makeError() },
+		});
+		const result = await getStatus({}).catch((error) => error);
+
+		// The < v3 path narrows only two getL2Output failures to
+		// "waiting-to-prove": LatestL2OutputNotReadyError and the oracle's own
+		// "L2OutputOracle: cannot get output ..." revert. A transport failure is
+		// neither, so a withdrawal that is ready to finalize must never come back
+		// as an earlier status.
+		expect(result).toBeInstanceOf(Error);
+	},
+);
