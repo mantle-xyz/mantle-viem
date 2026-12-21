@@ -9,10 +9,13 @@ Estimates gas to initiate a [deposit MNT transaction](https://github.com/mantlen
 
 ## Usage
 
+The estimate simulates the deposit, so `account` must hold `amount` L1 MNT and have approved the L1StandardBridge to spend it (see [`depositMNT`](/actions/depositMNT)); otherwise the estimate reverts.
+
 :::code-group
 
 ```ts [example.ts]
 import { mantle } from '@mantleio/viem/chains'
+import { parseEther } from 'viem'
 import { account, publicClientL1 } from './config'
 
 const gas = await publicClientL1.estimateDepositMNTGas({
@@ -36,9 +39,9 @@ export const publicClientL1 = createPublicClient({
 }).extend(publicActionsL1())
 
 // JSON-RPC Account
-export const [account] = await publicClientL1.getAddresses()
+export const [account] = await window.ethereum.request({ method: 'eth_requestAccounts' })
 // Local Account
-export const account = privateKeyToAccount(...)
+export const account = privateKeyToAccount('0x...')
 ```
 
 :::
@@ -63,19 +66,17 @@ Accepts a [JSON-RPC Account](https://viem.sh/docs/clients/wallet#json-rpc-accoun
 const gas = await client.estimateDepositMNTGas({
   account: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', // [!code focus]
   request: {
-    gas: 21_000n,
-    to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
-    value: parseEther('1'),
+    amount: parseEther('1'),
   },
   targetChain: mantle,
 })
 ```
 
-### args.amount
+### request.amount
 
 - **Type:** `bigint`
 
-Value in wei to mint (deposit) on the L2. Debited from the caller's L1 balance.
+Amount of MNT (wei) to deposit. Pulled from the caller's L1 MNT (ERC-20) balance; requires an allowance to the L1StandardBridge.
 
 ```ts
 const gas = await client.estimateDepositMNTGas({
@@ -91,7 +92,7 @@ const gas = await client.estimateDepositMNTGas({
 
 - **Type:** [`Chain`](https://viem.sh/docs/glossary/types#chain)
 
-The L2 chain to execute the transaction on.
+The L2 chain, such as `mantle`. The transaction runs on L1, the client's chain; the action takes the L1 contract addresses from this chain.
 
 ```ts
 import { mainnet } from 'viem/chains'
@@ -111,7 +112,7 @@ const gas = await client.estimateDepositMNTGas({
 - **Type:** [`Chain`](https://viem.sh/docs/glossary/types#chain)
 - **Default:** `client.chain`
 
-The L1 chain. If there is a mismatch between the wallet's current chain & this chain, an error will be thrown.
+The L1 chain; used to pick the contract address from `targetChain`.
 
 ```ts
 import { mainnet } from 'viem/chains'
@@ -178,14 +179,14 @@ const gas = await client.estimateDepositMNTGas({
 })
 ```
 
-### portalAddress (optional)
+### l1StandardBridgeAddress (optional)
 
 - **Type:** `Address`
-- **Default:** `targetChain.contracts.portal[chainId].address`
+- **Default:** `targetChain.contracts.l1StandardBridge[chainId].address`
 
-The address of the [Mantle Optimism Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the Mantle Optimism Portal contract specified on the `targetChain`.
+The address of the [Mantle L1StandardBridge contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L1StandardBridge.sol). Defaults to the L1StandardBridge contract specified on the `targetChain`.
 
-If a `portalAddress` is provided, the `targetChain` parameter becomes optional.
+If `l1StandardBridgeAddress` is provided, omit `targetChain` (the two are mutually exclusive).
 
 ```ts
 const gas = await client.estimateDepositMNTGas({
@@ -193,6 +194,6 @@ const gas = await client.estimateDepositMNTGas({
   request: {
     amount: parseEther('1'),
   },
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+  l1StandardBridgeAddress: mantle.contracts.l1StandardBridge[mainnet.id].address, // [!code focus]
 })
 ```

@@ -23,6 +23,33 @@ export class ReceiptContainsNoWithdrawalsError extends BaseError {
 	}
 }
 
+export type InvalidWithdrawalLogIndexErrorType =
+	InvalidWithdrawalLogIndexError & {
+		name: "InvalidWithdrawalLogIndexError";
+	};
+export class InvalidWithdrawalLogIndexError extends BaseError {
+	constructor({
+		count,
+		hash,
+		logIndex,
+	}: {
+		count: number;
+		hash: Hex;
+		logIndex: number;
+	}) {
+		super(
+			// The type of a non-number keeps "1" from reading as a valid index.
+			`Invalid logIndex ${typeof logIndex === "number" ? logIndex : `${String(logIndex)} (${typeof logIndex})`}: the transaction receipt with hash "${hash}" contains ${count} withdrawal(s).`,
+			{
+				metaMessages: [
+					"`logIndex` is the 0-based index among the receipt's `MessagePassed` withdrawals, not the raw log index.",
+				],
+				name: "InvalidWithdrawalLogIndexError",
+			},
+		);
+	}
+}
+
 export type LatestL2OutputNotReadyErrorType = LatestL2OutputNotReadyError & {
 	name: "LatestL2OutputNotReadyError";
 };

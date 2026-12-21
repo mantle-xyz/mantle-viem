@@ -15,10 +15,10 @@ import { getWithdrawals } from '@mantleio/viem'
 ## Usage
 
 ```ts
-import { extractTransactionDepositedLogs, getWithdrawals } from '@mantleio/viem'
+import { getWithdrawals } from '@mantleio/viem'
 
-const receipt = await client.getTransactionReceipt({
-  hash: '0xa08acae48f12243bccd7153c88d892673d5578cce4ee9988c0332e8bba47436b',
+const receipt = await publicClientL2.getTransactionReceipt({
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const withdrawals = getWithdrawals(receipt) // [!code hl]
@@ -26,9 +26,9 @@ const withdrawals = getWithdrawals(receipt) // [!code hl]
 
 ## Returns
 
-`Hex`
+`Withdrawal[]`
 
-The L2 transaction hash.
+The withdrawal messages (`nonce`, `sender`, `target`, `mntValue`, `ethValue`, `gasLimit`, `data`, `withdrawalHash`).
 
 ## Parameters
 

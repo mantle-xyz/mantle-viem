@@ -14,7 +14,7 @@ Internally calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output) and w
 :::code-group
 
 ```ts [example.ts]
-import { account, publicClientL1, publicClientL2 } from './config'
+import { publicClientL1, publicClientL2 } from './config'
 
 const l2BlockNumber = await publicClientL2.getBlockNumber()
 const output = await publicClientL1.waitForNextL2Output({ // [!code hl]
@@ -58,7 +58,7 @@ The L2 block number.
 ```ts
 const output = await publicClientL1.waitForNextL2Output({
   l2BlockNumber: 69420n, // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -71,7 +71,7 @@ The L2 chain.
 ```ts
 const output = await publicClientL1.waitForNextL2Output({
   l2BlockNumber,
-  targetchain: mantle, // [!code focus]
+  targetChain: mantle, // [!code focus]
 })
 ```
 
@@ -86,7 +86,7 @@ The buffer to account for discrepancies between non-deterministic time intervals
 const output = await publicClientL1.waitForNextL2Output({
   intervalBuffer: 1.2, // [!code focus]
   l2BlockNumber,
-  targetchain: mantle,
+  targetChain: mantle,
 })
 ```
 
@@ -97,11 +97,11 @@ const output = await publicClientL1.waitForNextL2Output({
 
 The address of the [L2 Output Oracle contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L2OutputOracle.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
 
-If a `l2OutputOracleAddress` is provided, the `targetChain` parameter becomes optional.
+If `l2OutputOracleAddress` is provided, omit `targetChain` (the two are mutually exclusive).
 
 ```ts
 const output = await publicClientL1.waitForNextL2Output({
   l2BlockNumber,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address, // [!code focus]
 })
 ```

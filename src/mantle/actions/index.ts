@@ -14,11 +14,59 @@ export {
 	type BuildProveWithdrawalReturnType,
 } from "./buildProveWithdrawal.js";
 export {
+	depositERC20,
+	type DepositERC20ErrorType,
+	type DepositERC20Parameters,
+	type DepositERC20ReturnType,
+} from "./depositERC20.js";
+export {
+	depositETH,
+	type DepositETHErrorType,
+	type DepositETHParameters,
+	type DepositETHReturnType,
+} from "./depositETH.js";
+export {
+	depositMNT,
+	type DepositMNTErrorType,
+	type DepositMNTParameters,
+	type DepositMNTReturnType,
+} from "./depositMNT.js";
+export {
+	estimateDepositERC20Gas,
+	type EstimateDepositERC20GasErrorType,
+	type EstimateDepositERC20GasParameters,
+	type EstimateDepositERC20GasReturnType,
+} from "./estimateDepositERC20Gas.js";
+export {
+	estimateDepositETHGas,
+	type EstimateDepositETHGasErrorType,
+	type EstimateDepositETHGasParameters,
+	type EstimateDepositETHGasReturnType,
+} from "./estimateDepositETHGas.js";
+export {
+	estimateDepositMNTGas,
+	type EstimateDepositMNTGasErrorType,
+	type EstimateDepositMNTGasParameters,
+	type EstimateDepositMNTGasReturnType,
+} from "./estimateDepositMNTGas.js";
+export {
+	estimateFinalizeWithdrawalGas,
+	type EstimateFinalizeWithdrawalGasErrorType,
+	type EstimateFinalizeWithdrawalGasParameters,
+	type EstimateFinalizeWithdrawalGasReturnType,
+} from "./estimateFinalizeWithdrawalGas.js";
+export {
 	estimateInitiateERC20WithdrawalFee,
 	type EstimateInitiateERC20WithdrawalFeeErrorType,
 	type EstimateInitiateERC20WithdrawalFeeParameters,
 	type EstimateInitiateERC20WithdrawalFeeReturnType,
 } from "./estimateInitiateERC20WithdrawalFee.js";
+export {
+	estimateInitiateERC20WithdrawalGas,
+	type EstimateInitiateERC20WithdrawalGasErrorType,
+	type EstimateInitiateERC20WithdrawalGasParameters,
+	type EstimateInitiateERC20WithdrawalGasReturnType,
+} from "./estimateInitiateERC20WithdrawalGas.js";
 export {
 	estimateInitiateETHWithdrawalFee,
 	type EstimateInitiateETHWithdrawalFeeErrorType,
@@ -26,11 +74,29 @@ export {
 	type EstimateInitiateETHWithdrawalFeeReturnType,
 } from "./estimateInitiateETHWithdrawalFee.js";
 export {
+	estimateInitiateETHWithdrawalGas,
+	type EstimateInitiateETHWithdrawalGasErrorType,
+	type EstimateInitiateETHWithdrawalGasParameters,
+	type EstimateInitiateETHWithdrawalGasReturnType,
+} from "./estimateInitiateETHWithdrawalGas.js";
+export {
 	estimateInitiateMNTWithdrawalFee,
 	type EstimateInitiateMNTWithdrawalFeeErrorType,
 	type EstimateInitiateMNTWithdrawalFeeParameters,
 	type EstimateInitiateMNTWithdrawalFeeReturnType,
 } from "./estimateInitiateMNTWithdrawalFee.js";
+export {
+	estimateInitiateMNTWithdrawalGas,
+	type EstimateInitiateMNTWithdrawalGasErrorType,
+	type EstimateInitiateMNTWithdrawalGasParameters,
+	type EstimateInitiateMNTWithdrawalGasReturnType,
+} from "./estimateInitiateMNTWithdrawalGas.js";
+export {
+	estimateProveWithdrawalGas,
+	type EstimateProveWithdrawalGasErrorType,
+	type EstimateProveWithdrawalGasParameters,
+	type EstimateProveWithdrawalGasReturnType,
+} from "./estimateProveWithdrawalGas.js";
 export {
 	estimateTotalFee,
 	type EstimateTotalFeeErrorType,
@@ -80,6 +146,24 @@ export {
 	type GetWithdrawalStatusParameters,
 	type GetWithdrawalStatusReturnType,
 } from "./getWithdrawalStatus.js";
+export {
+	initiateERC20Withdrawal,
+	type InitiateERC20WithdrawalErrorType,
+	type InitiateERC20WithdrawalParameters,
+	type InitiateERC20WithdrawalReturnType,
+} from "./initiateERC20Withdrawal.js";
+export {
+	initiateETHWithdrawal,
+	type InitiateETHWithdrawalErrorType,
+	type InitiateETHWithdrawalParameters,
+	type InitiateETHWithdrawalReturnType,
+} from "./initiateETHWithdrawal.js";
+export {
+	initiateMNTWithdrawal,
+	type InitiateMNTWithdrawalErrorType,
+	type InitiateMNTWithdrawalParameters,
+	type InitiateMNTWithdrawalReturnType,
+} from "./initiateMNTWithdrawal.js";
 export {
 	proveWithdrawal,
 	type ProveWithdrawalErrorType,

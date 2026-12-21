@@ -103,6 +103,6 @@ The L1CrossDomainMessenger address (the migrated withdrawal's target). Defaults 
 ```ts
 const withdrawal = await publicClientL2.buildMigratedWithdrawal({
   legacyTxHash: '0xa114...',
-  l1CrossDomainMessengerAddress: '0x676A795fe6E43C17c668de16730c3F690FEB7120', // [!code focus]
+  l1CrossDomainMessengerAddress: mantle.contracts.l1CrossDomainMessenger[mainnet.id].address, // [!code focus]
 })
 ```

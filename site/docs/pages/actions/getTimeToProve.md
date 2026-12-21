@@ -14,10 +14,10 @@ Internally calls [`getTimeToNextL2Output`](/actions/getTimeToNextL2Output).
 :::code-group
 
 ```ts [example.ts]
-import { account, publicClientL1, publicClientL2 } from './config'
+import { publicClientL1, publicClientL2 } from './config'
 
 const receipt = await publicClientL2.getTransactionReceipt({
-  hash: '0x7b5cedccfaf9abe6ce3d07982f57bcb9176313b019ff0fc602a0b70342fe3147',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const { // [!code hl]
@@ -54,7 +54,7 @@ export const publicClientL2 = createPublicClient({
 
 - `interval`: the nominal time between L2 outputs, `SUBMISSION_INTERVAL × L2_BLOCK_TIME` read from the `L2OutputOracle`. It is the contract's minimum, not the proposer's actual cadence, and not a maximum wait.
 - `seconds`: estimated seconds until the transaction can be proved. It is `0` when the latest L2 output's block number is greater than or equal to the receipt's block number.
-- `timestamp`: estimated time when the transaction can be proved, or `undefined` when `seconds` is `0`.
+- `timestamp`: estimated time when the transaction can be proved (Unix time in milliseconds), or `undefined` when `seconds` is `0`.
 
 The estimate is a heuristic; actual proposal times can be earlier or later. `seconds` is also `0` when the local clock is behind the latest output's L1 timestamp, in which case `0` does not guarantee the withdrawal is ready. Use [`getWithdrawalStatus`](/actions/getWithdrawalStatus) to check.
 
@@ -108,11 +108,11 @@ const time = await publicClientL1.getTimeToProve({
 
 The address of the [L2 Output Oracle contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L2OutputOracle.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
 
-If a `l2OutputOracleAddress` is provided, the `targetChain` parameter becomes optional.
+If `l2OutputOracleAddress` is provided, omit `targetChain` (the two are mutually exclusive).
 
 ```ts
 const time = await publicClientL1.getTimeToProve({
   receipt,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address, // [!code focus]
 })
 ```

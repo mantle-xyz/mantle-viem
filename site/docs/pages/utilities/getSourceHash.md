@@ -18,7 +18,7 @@ import { getSourceHash } from '@mantleio/viem'
 import { getSourceHash } from '@mantleio/viem'
 
 // User Deposit
-const sourceHash = getSourceHash({
+const userDepositSourceHash = getSourceHash({
   domain: 'userDeposit',
   l1BlockHash:
     '0x9ba3933dc6ce43c145349770a39c30f9b647f17668f004bd2e05c80a2e7262f7',
@@ -26,7 +26,7 @@ const sourceHash = getSourceHash({
 })
 
 // L1 attributes deposited
-const sourceHash = getSourceHash({
+const l1InfoDepositSourceHash = getSourceHash({
   domain: 'l1InfoDeposit',
   l1BlockHash:
     '0x9ba3933dc6ce43c145349770a39c30f9b647f17668f004bd2e05c80a2e7262f7',

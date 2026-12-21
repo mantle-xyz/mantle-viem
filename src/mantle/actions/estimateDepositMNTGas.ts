@@ -54,7 +54,7 @@ export type EstimateDepositMNTGasErrorType =
 /**
  * @param client - Client to use
  * @param parameters - {@link EstimateDepositMNTGasParameters}
- * @returns The L1 transaction hash. {@link EstimateDepositMNTGasReturnType}
+ * @returns Estimated gas units for initiating the deposit on L1. {@link EstimateDepositMNTGasReturnType}
  */
 export async function estimateDepositMNTGas<
 	chain extends Chain | undefined,

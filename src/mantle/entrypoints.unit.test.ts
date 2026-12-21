@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import * as actions from "./actions/index.js";
+import * as chains from "./chains/index.js";
 import * as root from "./index.js";
 import * as utils from "./utils/index.js";
 
@@ -10,9 +11,20 @@ test("./actions re-exports exactly the root-exported actions", () => {
 	expect(Object.keys(actions).sort()).toEqual([
 		"buildMigratedWithdrawal",
 		"buildProveWithdrawal",
+		"depositERC20",
+		"depositETH",
+		"depositMNT",
+		"estimateDepositERC20Gas",
+		"estimateDepositETHGas",
+		"estimateDepositMNTGas",
+		"estimateFinalizeWithdrawalGas",
 		"estimateInitiateERC20WithdrawalFee",
+		"estimateInitiateERC20WithdrawalGas",
 		"estimateInitiateETHWithdrawalFee",
+		"estimateInitiateETHWithdrawalGas",
 		"estimateInitiateMNTWithdrawalFee",
+		"estimateInitiateMNTWithdrawalGas",
+		"estimateProveWithdrawalGas",
 		"estimateTotalFee",
 		"finalizeWithdrawal",
 		"getL2Output",
@@ -21,6 +33,9 @@ test("./actions re-exports exactly the root-exported actions", () => {
 		"getTimeToNextL2Output",
 		"getTimeToProve",
 		"getWithdrawalStatus",
+		"initiateERC20Withdrawal",
+		"initiateETHWithdrawal",
+		"initiateMNTWithdrawal",
 		"proveWithdrawal",
 		"waitForNextL2Output",
 		"waitToFinalize",
@@ -43,4 +58,12 @@ test("./utils re-exports exactly the root-exported utilities", () => {
 	]);
 	for (const [name, value] of Object.entries(utils))
 		expect(value).toBe((root as Record<string, unknown>)[name]);
+});
+
+test("./chains exports the three Mantle chains", () => {
+	expect(Object.keys(chains).sort()).toEqual([
+		"mantle",
+		"mantleHoodiTestnet",
+		"mantleSepoliaTestnet",
+	]);
 });

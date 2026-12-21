@@ -12,21 +12,21 @@ Returns the current status of a withdrawal. Used for the [Withdrawal](/guides/wi
 :::code-group
 
 ```ts [example.ts]
-import { account, publicClientL1, publicClientL2 } from './config'
+import { publicClientL1, publicClientL2 } from './config'
 
 const receipt = await publicClientL2.getTransactionReceipt({
-  hash: '0x7b5cedccfaf9abe6ce3d07982f57bcb9176313b019ff0fc602a0b70342fe3147',
+  hash: '0x0ef55c8c5e84393e980c2e2fe7c437636e2b023c16c469addbbf3f1a3b946db2',
 })
 
 const status = await publicClientL1.getWithdrawalStatus({ // [!code hl]
   receipt, // [!code hl]
   targetChain: publicClientL2.chain, // [!code hl]
 }) // [!code hl]
-// "ready-to-prove" // [!code hl]
+// "finalized" // [!code hl]
 ```
 
 ```ts [config.ts]
-import { publicActionsL1 } from '@mantleio/viem'
+import { publicActionsL1, publicActionsL2 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, custom, http } from 'viem'
 import { mainnet } from 'viem/chains'
@@ -38,7 +38,7 @@ export const publicClientL1 = createPublicClient({
 export const publicClientL2 = createPublicClient({
   chain: mantle,
   transport: http(),
-})
+}).extend(publicActionsL2())
 ```
 
 :::
@@ -58,7 +58,24 @@ The transaction receipt.
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt, // [!code focus]
-  targetchain: mantle,
+  targetChain: mantle,
+})
+```
+
+### logIndex (optional)
+
+- **Type:** `number`
+- **Default:** `0`
+
+Which withdrawal of the receipt to check when one transaction initiates several: the 0-based index among the receipt's `MessagePassed` events (`1` is the second withdrawal), not the raw log index. A negative, non-integer or out-of-range value throws `InvalidWithdrawalLogIndexError` before any L1 request. A receipt without `MessagePassed` events throws `ReceiptContainsNoWithdrawalsError` at the default `0`, unless you pass a migrated `withdrawal`.
+
+`logIndex` only selects the withdrawal whose status is returned. It does not change the withdrawal that [`waitToProve`](/actions/waitToProve#returns) returns, which is always the receipt's first one.
+
+```ts
+const status = await publicClientL1.getWithdrawalStatus({
+  receipt,
+  logIndex: 1, // [!code focus]
+  targetChain: mantle,
 })
 ```
 
@@ -71,7 +88,7 @@ The L2 chain.
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
-  targetchain: mantle, // [!code focus]
+  targetChain: mantle, // [!code focus]
 })
 ```
 
@@ -82,13 +99,13 @@ const status = await publicClientL1.getWithdrawalStatus({
 
 The address of the [L2 Output Oracle contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/L2OutputOracle.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
 
-If a `l2OutputOracleAddress` is provided, the `targetChain` parameter becomes optional.
+Pass `l2OutputOracleAddress` and `portalAddress` together, without `targetChain`; neither works alone.
 
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed' // [!code focus]
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed'
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address, // [!code focus]
+  portalAddress: mantle.contracts.portal[mainnet.id].address,
 })
 ```
 
@@ -97,15 +114,15 @@ const status = await publicClientL1.getWithdrawalStatus({
 - **Type:** `Address`
 - **Default:** `targetChain.contracts.portal[chainId].address`
 
-The address of the [Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the L2 Output Oracle contract specified on the `targetChain`.
+The address of the [Portal contract](https://github.com/mantlenetworkio/mantle-v2/blob/v1.0.0-alpha.1/packages/contracts-bedrock/contracts/L1/OptimismPortal.sol). Defaults to the Portal contract specified on the `targetChain`.
 
-If a `portalAddress` is provided, the `targetChain` parameter becomes optional.
+Pass `l2OutputOracleAddress` and `portalAddress` together, without `targetChain`; neither works alone.
 
 ```ts
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
-  l2OutputOracleAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed',
-  portalAddress: '0xbEb5Fc579115071764c7423A4f12eDde41f106Ed', // [!code focus]
+  l2OutputOracleAddress: mantle.contracts.l2OutputOracle[mainnet.id].address,
+  portalAddress: mantle.contracts.portal[mainnet.id].address, // [!code focus]
 })
 ```
 
@@ -113,10 +130,14 @@ const status = await publicClientL1.getWithdrawalStatus({
 
 - **Type:** `Withdrawal`
 
-The withdrawal to check. Only needed for **migrated / pre-Tectonic withdrawals**: their transaction receipt has no `MessagePassed` event, so the withdrawal cannot be parsed from `receipt`. Reconstruct it with [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) and pass it here. For normal withdrawals it is parsed from the `receipt` and can be omitted.
+For a **migrated (pre-Tectonic) withdrawal**, reconstruct the withdrawal with [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) using `receipt.transactionHash`. The receipt and withdrawal must come from the **same L2 transaction**. The SDK checks output coverage using the receipt's block number and looks up the proof using the supplied withdrawal hash. It does not verify that the two belong together.
+
+It is only used when the receipt has no `MessagePassed` event and `logIndex` is `0` (the default); a non-zero `logIndex` on such a receipt throws `InvalidWithdrawalLogIndexError`. When the receipt has `MessagePassed` events, this parameter is ignored.
 
 ```ts
-const withdrawal = await publicClientL2.buildMigratedWithdrawal({ legacyTxHash })
+const withdrawal = await publicClientL2.buildMigratedWithdrawal({
+  legacyTxHash: receipt.transactionHash,
+})
 
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,

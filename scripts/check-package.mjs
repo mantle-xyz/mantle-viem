@@ -129,25 +129,82 @@ export type Used = [Chain, ReadContractErrorType, FormattedTransactionRequest];
 `;
 }
 
-const consumerSource = `
-import { getTimeToProve, LatestL2OutputNotReadyError, publicActionsL2 } from "@mantleio/viem";
+const bridgeActions = [
+	"depositETH",
+	"depositMNT",
+	"depositERC20",
+	"initiateETHWithdrawal",
+	"initiateMNTWithdrawal",
+	"initiateERC20Withdrawal",
+	"estimateDepositETHGas",
+	"estimateDepositMNTGas",
+	"estimateDepositERC20Gas",
+	"estimateInitiateETHWithdrawalGas",
+	"estimateInitiateMNTWithdrawalGas",
+	"estimateInitiateERC20WithdrawalGas",
+	"estimateProveWithdrawalGas",
+	"estimateFinalizeWithdrawalGas",
+];
+
+// Check named imports from the packed declarations as well as runtime exports.
+const bridgeTypes = bridgeActions.flatMap((name) => {
+	const prefix = name[0].toUpperCase() + name.slice(1);
+	return [`${prefix}Parameters`, `${prefix}ReturnType`, `${prefix}ErrorType`];
+});
+
+/** @param {boolean} cjs */
+function consumerSource(cjs) {
+	const attributes = cjs ? ' with { "resolution-mode": "import" }' : "";
+	return `
+import type { Client, TransactionReceipt, Transport } from "viem"${attributes};
+import { getL2Output, getTimeToProve, getWithdrawalStatus, InvalidWithdrawalLogIndexError, LatestL2OutputNotReadyError, publicActionsL2 } from "@mantleio/viem";
 import { getTimeToNextL2Output } from "@mantleio/viem/actions";
-import { mantle } from "@mantleio/viem/chains";
+import { mantle, mantleHoodiTestnet } from "@mantleio/viem/chains";
 import { getWithdrawals } from "@mantleio/viem/utils";
+
+import type {
+	DepositETHRequest, DepositMNTRequest, DepositERC20Request,
+	InitiateETHWithdrawalRequest, InitiateMNTWithdrawalRequest, InitiateERC20WithdrawalRequest,
+	Withdrawal, ${bridgeTypes.join(", ")}
+} from "@mantleio/viem";
+import { ${bridgeActions.join(", ")} } from "@mantleio/viem";
+export { ${bridgeActions.join(", ")} } from "@mantleio/viem/actions";
+export type { ${bridgeTypes.join(", ")} } from "@mantleio/viem/actions";
 
 const id: 5000 = mantle.id;
 const error = new LatestL2OutputNotReadyError({ l2BlockNumber: 1n, latestL2BlockNumber: 0n });
 const message: string = error.shortMessage;
 type Seconds = Awaited<ReturnType<typeof getTimeToNextL2Output>>["seconds"];
 const seconds: Seconds = 0;
-export const used = [id, message, seconds, getTimeToProve, publicActionsL2, getWithdrawals];
+
+// Ethereum Hoodi defined locally: older viem versions do not export \`hoodi\`.
+const hoodi = {
+	id: 560048,
+	name: "Hoodi",
+	nativeCurrency: { name: "Hoodi Ether", symbol: "ETH", decimals: 18 },
+	rpcUrls: { default: { http: ["https://rpc.hoodi.ethpandaops.io"] } },
+} as const;
+declare const hoodiClient: Client<Transport, typeof hoodi>;
+declare const receipt: TransactionReceipt;
+const hoodiId: 50002 = mantleHoodiTestnet.id;
+const hoodiSourceId: 560048 = mantleHoodiTestnet.sourceId;
+const output = getL2Output(hoodiClient, { l2BlockNumber: 1n, targetChain: mantleHoodiTestnet });
+const status = getWithdrawalStatus(hoodiClient, { receipt, logIndex: 1, targetChain: mantleHoodiTestnet });
+const logIndexError: string = new InvalidWithdrawalLogIndexError({ count: 2, hash: "0x00", logIndex: 2 }).shortMessage;
+
+type MantleReceipt = ReturnType<typeof mantle.formatters.transactionReceipt.format>;
+const tokenRatio: MantleReceipt["tokenRatio"] = 4264n;
+const daFootprintGasScalar: MantleReceipt["daFootprintGasScalar"] = 400;
+
+export const used = [id, message, seconds, getTimeToProve, publicActionsL2, getWithdrawals, hoodiId, hoodiSourceId, output, status, logIndexError, tokenRatio, daFootprintGasScalar];
 `;
+}
 
 const entries = {
-	"@mantleio/viem": "publicActionsL2",
-	"@mantleio/viem/actions": "getTimeToNextL2Output",
-	"@mantleio/viem/chains": "mantle",
-	"@mantleio/viem/utils": "getWithdrawals",
+	"@mantleio/viem": ["publicActionsL2", ...bridgeActions],
+	"@mantleio/viem/actions": ["getTimeToNextL2Output", ...bridgeActions],
+	"@mantleio/viem/chains": ["mantle", "mantleHoodiTestnet"],
+	"@mantleio/viem/utils": ["getWithdrawals"],
 };
 
 const modes = [
@@ -170,6 +227,46 @@ const runTsc = (cwd, tsc, config) =>
 		encoding: "utf8",
 	});
 
+/**
+ * Returns the given tarball, or packs the working tree into `work`.
+ * @param {string} root
+ * @param {string} work
+ * @param {string | undefined} tarball
+ */
+export function packTarball(root, work, tarball) {
+	return tarball
+		? resolve(tarball)
+		: join(
+				work,
+				execFileSync(
+					"npm",
+					["pack", "--ignore-scripts", "--silent", "--pack-destination", work],
+					{ cwd: root, encoding: "utf8" },
+				)
+					.trim()
+					.split("\n")
+					.pop(),
+			);
+}
+
+/**
+ * Creates a consumer project with the tarball installed as @mantleio/viem and
+ * `viemDir` linked as viem.
+ * @param {string} consumer
+ * @param {string} tarball
+ * @param {string} viemDir
+ */
+export function createConsumer(consumer, tarball, viemDir) {
+	const pkgDir = join(consumer, "node_modules/@mantleio/viem");
+	mkdirSync(pkgDir, { recursive: true });
+	execFileSync("tar", ["-xzf", tarball, "-C", pkgDir, "--strip-components=1"]);
+	symlinkSync(viemDir, join(consumer, "node_modules/viem"), "dir");
+	writeFileSync(
+		join(consumer, "package.json"),
+		'{ "name": "consumer", "private": true }\n',
+	);
+}
+
 function main() {
 	const root = fileURLToPath(new URL("..", import.meta.url));
 	const { values } = parseArgs({
@@ -187,19 +284,7 @@ function main() {
 	);
 
 	const work = mkdtempSync(join(tmpdir(), "mantle-viem-package-"));
-	const tarball = values.package
-		? resolve(values.package)
-		: join(
-				work,
-				execFileSync(
-					"npm",
-					["pack", "--ignore-scripts", "--silent", "--pack-destination", work],
-					{ cwd: root, encoding: "utf8" },
-				)
-					.trim()
-					.split("\n")
-					.pop(),
-			);
+	const tarball = packTarball(root, work, values.package);
 
 	let failed = false;
 	for (const viemDir of viemDirs) {
@@ -207,32 +292,20 @@ function main() {
 			readFileSync(join(viemDir, "package.json"), "utf8"),
 		);
 		const consumer = join(work, `consumer-viem-${version}`);
-		const pkgDir = join(consumer, "node_modules/@mantleio/viem");
-		mkdirSync(pkgDir, { recursive: true });
-		execFileSync("tar", [
-			"-xzf",
-			tarball,
-			"-C",
-			pkgDir,
-			"--strip-components=1",
-		]);
-		symlinkSync(viemDir, join(consumer, "node_modules/viem"), "dir");
-		writeFileSync(
-			join(consumer, "package.json"),
-			'{ "name": "consumer", "private": true }\n',
-		);
+		createConsumer(consumer, tarball, viemDir);
 		console.log(`\n# viem ${version} (${tarball})`);
 
 		// Runtime.
-		for (const [spec, symbol] of Object.entries(entries)) {
+		for (const [spec, symbols] of Object.entries(entries)) {
+			const missing = `${JSON.stringify(symbols)}.some((s) => !m[s])`;
 			for (const [kind, code] of [
 				[
 					"esm",
-					`import(${JSON.stringify(spec)}).then((m) => { if (!m[${JSON.stringify(symbol)}]) process.exit(3) })`,
+					`import(${JSON.stringify(spec)}).then((m) => { if (${missing}) process.exit(3) })`,
 				],
 				[
 					"cjs",
-					`if (!require(${JSON.stringify(spec)})[${JSON.stringify(symbol)}]) process.exit(3)`,
+					`const m = require(${JSON.stringify(spec)}); if (${missing}) process.exit(3)`,
 				],
 			]) {
 				const args =
@@ -278,7 +351,7 @@ function main() {
 				project("control", controlSource(ext === "cts")),
 			);
 			const result = evaluateTypeCheck(
-				project("consumer", consumerSource),
+				project("consumer", consumerSource(ext === "cts")),
 				control,
 			);
 			failed ||= !result.ok;

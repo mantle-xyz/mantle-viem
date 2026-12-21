@@ -40,7 +40,10 @@ export type EstimateInitiateETHWithdrawalGasParameters<
 	GetChainParameter<chain, chainOverride> & {
 		/** L2 transaction request. */
 		request: InitiateETHWithdrawalRequest;
-		/** Gas limit for transaction execution on the L1. */
+		/**
+		 * Optional L2 transaction gas limit passed to viem's `estimateContractGas`.
+		 * Viem may omit it from the RPC request.
+		 */
 		gas?: bigint | undefined;
 	};
 
@@ -53,7 +56,7 @@ export type EstimateInitiateETHWithdrawalGasErrorType =
 /**
  * @param client - Client to use
  * @param parameters - {@link EstimateInitiateETHWithdrawalGasParameters}
- * @returns The L1 transaction hash. {@link EstimateInitiateETHWithdrawalGasReturnType}
+ * @returns Estimated gas units for initiating the withdrawal on L2. {@link EstimateInitiateETHWithdrawalGasReturnType}
  */
 export async function estimateInitiateETHWithdrawalGas<
 	chain extends Chain | undefined,

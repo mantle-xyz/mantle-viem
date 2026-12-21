@@ -37,14 +37,25 @@ Here is a complete end-to-end overview of how to execute a withdrawal. Don't wor
 :::code-group
 
 ```ts [withdrawal.ts]
-import { getWithdrawals } from '@mantleio/viem'
+import { mantle } from '@mantleio/viem/chains'
+import { erc20Abi, parseEther } from 'viem'
 import {
-  account,
   publicClientL1,
   publicClientL2,
   walletClientL1,
   walletClientL2,
 } from './config'
+
+// With a JSON-RPC Account, the wallet must be on Mantle for the L2 writes and on Ethereum for the L1 writes (see the note in Step 3).
+
+// Approve the L2StandardBridge to take the ETH (BVM_ETH) being withdrawn.
+const approveHash = await walletClientL2.writeContract({
+  address: '0xdEAddEaDdeadDEadDEADDEAddEADDEAddead1111', // ETH (BVM_ETH) on Mantle
+  abi: erc20Abi,
+  functionName: 'approve',
+  args: [mantle.contracts.l2StandardBridge.address, parseEther('1')],
+})
+await publicClientL2.waitForTransactionReceipt({ hash: approveHash })
 
 // Execute the initiate ETH withdrawal transaction on the L2.
 const hash = await walletClientL2.initiateETHWithdrawal({
@@ -97,6 +108,7 @@ const finalizeReceipt = await publicClientL1.waitForTransactionReceipt({
 ```ts [config.ts (JSON-RPC Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
@@ -135,11 +147,13 @@ export const walletClientL2 = createWalletClient({
 ```ts [config.ts (Local Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -152,7 +166,7 @@ export const publicClientL1 = createPublicClient({
 export const walletClientL1 = createWalletClient({
   account,
   chain: mainnet,
-  transport: custom(window.ethereum),
+  transport: http(),
 }).extend(walletActionsL1())
 
 export const publicClientL2 = createPublicClient({
@@ -184,7 +198,7 @@ We will place these in a `config.ts` file.
 
 :::info
 
-The example belows how to set up a Client for either a **JSON-RPC Account (Browser Extension, WalletConnect, etc)** or **Local Account (Private Key)**
+The example below shows how to set up a Client for either a **JSON-RPC Account (Browser Extension, WalletConnect, etc)** or **Local Account (Private Key)**
 
 :::
 
@@ -194,6 +208,7 @@ The example belows how to set up a Client for either a **JSON-RPC Account (Brows
 // Import Viem modules.
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
@@ -233,11 +248,13 @@ export const walletClientL2 = createWalletClient({
 // Import Viem modules.
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -250,7 +267,7 @@ export const publicClientL1 = createPublicClient({
 export const walletClientL1 = createWalletClient({
   account,
   chain: mainnet,
-  transport: custom(window.ethereum),
+  transport: http(),
 }).extend(walletActionsL1())
 
 export const publicClientL2 = createPublicClient({
@@ -269,34 +286,43 @@ export const walletClientL2 = createWalletClient({
 
 ### 2. Initiate Withdrawal
 
-Next, we will define the amount for withdrawal transaction on the L2 (1), and then executing the transaction on the L2 (2). We also want to wait for the L2 transaction to be processed on a block (3) before we continue.
+Next, we will approve the L2StandardBridge to take the amount being withdrawn (1), and then execute the withdrawal transaction on the L2 (2). We also want to wait for the L2 transaction to be processed on a block (3) before we continue.
 
-In the example below, we are initiating an ETH withdrawal for **1 Ether** from the L2 (Mantle Mainnet) to the L1 (Mainnet). Withdrawal for MNT and ERC20 will need to use other actions, such like initiateMNTWithdrawal and initiateERC20Withdrawal
+In the example below, we are initiating an ETH withdrawal for **1 Ether** from the L2 (Mantle Mainnet) to the L1 (Mainnet). On Mantle, ETH is the BVM_ETH ERC-20 token, so the withdrawal reverts unless the L2StandardBridge has an allowance for the amount. Withdrawals of MNT and ERC20 tokens use other actions, such as [`initiateMNTWithdrawal`](/actions/initiateMNTWithdrawal) and [`initiateERC20Withdrawal`](/actions/initiateERC20Withdrawal).
+
+With a **JSON-RPC Account**, the wallet must be on Mantle for these writes: switch it first with `await walletClientL2.switchChain({ id: mantle.id })` (see the note in [Step 3](#3-prove-withdrawal)).
 
 :::code-group
 
 ```ts [withdrawal.ts]
-import {
-  account,
-  publicClientL1,
-  publicClientL2,
-  walletClientL2,
-} from './config'
+import { mantle } from '@mantleio/viem/chains'
+import { erc20Abi, parseEther } from 'viem'
+import { publicClientL2, walletClientL2 } from './config'
 
-// 1. Execute the initiate ETH withdrawal transaction on the L2.
+// 1. Approve the L2StandardBridge to take the ETH (BVM_ETH) being withdrawn.
+const approveHash = await walletClientL2.writeContract({
+  address: '0xdEAddEaDdeadDEadDEADDEAddEADDEAddead1111', // ETH (BVM_ETH) on Mantle
+  abi: erc20Abi,
+  functionName: 'approve',
+  args: [mantle.contracts.l2StandardBridge.address, parseEther('1')],
+})
+await publicClientL2.waitForTransactionReceipt({ hash: approveHash })
+
+// 2. Execute the initiate ETH withdrawal transaction on the L2.
 const hash = await walletClientL2.initiateETHWithdrawal({
   request: {
     amount: parseEther('1'),
   },
 })
 
-// 2. Wait for the initiate withdrawal transaction receipt.
+// 3. Wait for the initiate withdrawal transaction receipt.
 const receipt = await publicClientL2.waitForTransactionReceipt({ hash })
 ```
 
 ```ts [config.ts (JSON-RPC Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
@@ -335,11 +361,13 @@ export const walletClientL2 = createWalletClient({
 ```ts [config.ts (Local Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -352,7 +380,7 @@ export const publicClientL1 = createPublicClient({
 export const walletClientL1 = createWalletClient({
   account,
   chain: mainnet,
-  transport: custom(window.ethereum),
+  transport: http(),
 }).extend(walletActionsL1())
 
 export const publicClientL2 = createPublicClient({
@@ -377,18 +405,34 @@ Before a withdrawal transaction can be proved, the transaction needs to be inclu
 
 Once the L2 output has been proposed, we will need to build the parameters for the prove withdrawal transaction on the L2 (2), and then execute the transaction on the L1 (3). We also want to wait for the L1 transaction to be processed on a block (4) before we continue.
 
+:::info
+With a **JSON-RPC Account**, `walletClientL1` and `walletClientL2` share the same browser wallet, and viem checks before each transaction that the wallet is on the client's chain. Switch the wallet to Mantle before the writes in Step 2 (approve and initiate):
+
+```ts
+await walletClientL2.switchChain({ id: mantle.id })
+```
+
+Then switch it to Ethereum before proving (it stays there for finalizing):
+
+```ts
+await walletClientL1.switchChain({ id: mainnet.id })
+```
+
+A **Local Account** needs no switch, because each client sends through its own `http()` transport.
+
+:::
+
 :::code-group
 
 ```ts [withdrawal.ts]
 import {
-  account,
   publicClientL1,
   publicClientL2,
   walletClientL1,
   walletClientL2,
 } from './config'
 
-// (Shortcut) Get receipt from transaction created in Step 1.
+// (Shortcut) Get receipt from transaction created in Step 2.
 const receipt = await publicClientL2.getTransactionReceipt({ hash: '0x...' })
 
 // 1. Wait until the withdrawal is ready to prove. // [!code hl]
@@ -404,17 +448,18 @@ const args = await publicClientL2.buildProveWithdrawal({ // [!code hl]
 }) // [!code hl]
 
 // 3. Prove the withdrawal on the L1. // [!code hl]
-const hash = await walletClientL1.proveWithdrawal(args) // [!code hl]
+const proveHash = await walletClientL1.proveWithdrawal(args) // [!code hl]
 
 // 4. Wait until the prove withdrawal is processed. // [!code hl]
-const receipt = await publicClientL1.waitForTransactionReceipt({ // [!code hl]
-  hash, // [!code hl]
+const proveReceipt = await publicClientL1.waitForTransactionReceipt({ // [!code hl]
+  hash: proveHash, // [!code hl]
 }) // [!code hl]
 ```
 
 ```ts [config.ts (JSON-RPC Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
@@ -453,11 +498,13 @@ export const walletClientL2 = createWalletClient({
 ```ts [config.ts (Local Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -470,7 +517,7 @@ export const publicClientL1 = createPublicClient({
 export const walletClientL1 = createWalletClient({
   account,
   chain: mainnet,
-  transport: custom(window.ethereum),
+  transport: http(),
 }).extend(walletActionsL1())
 
 export const publicClientL2 = createPublicClient({
@@ -516,10 +563,12 @@ if (status === 'ready-to-prove') {
 :::
 
 :::tip
-For **migrated / pre-Tectonic withdrawals** — whose receipt has no `MessagePassed` event — reconstruct the withdrawal with [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) and pass it as the `withdrawal` parameter to `getWithdrawalStatus` (and to `buildProveWithdrawal` / `finalizeWithdrawal`):
+For **migrated (pre-Tectonic) withdrawals**, the receipt has no `MessagePassed` event. Use [`buildMigratedWithdrawal`](/actions/buildMigratedWithdrawal) with the hash from the same receipt you pass to `getWithdrawalStatus`. Reuse that withdrawal for `buildProveWithdrawal` and `finalizeWithdrawal`.
 
 ```ts
-const withdrawal = await publicClientL2.buildMigratedWithdrawal({ legacyTxHash })
+const withdrawal = await publicClientL2.buildMigratedWithdrawal({
+  legacyTxHash: receipt.transactionHash,
+})
 
 const status = await publicClientL1.getWithdrawalStatus({
   receipt,
@@ -527,6 +576,10 @@ const status = await publicClientL1.getWithdrawalStatus({
   targetChain: walletClientL2.chain,
 })
 ```
+:::
+
+:::tip
+This guide follows a transaction that initiates **one withdrawal**. If it initiates several, `waitToProve` still returns the first one. Select the withdrawal you want with `getWithdrawals(receipt)[n]` and use it in every step: `getWithdrawalStatus` with `logIndex: n`, `buildProveWithdrawal`, `waitToFinalize` and `finalizeWithdrawal`. See [`waitToProve`](/actions/waitToProve#returns) for an example.
 :::
 
 ### 4. Finalize Withdrawal
@@ -544,17 +597,16 @@ Once the withdrawal has been successfully finalized (3), then the withdrawal is 
 ```ts [withdrawal.ts]
 import { getWithdrawals } from '@mantleio/viem'
 import {
-  account,
   publicClientL1,
   publicClientL2,
   walletClientL1,
   walletClientL2,
 } from './config'
 
-// (Shortcut) Get receipt from transaction created in Step 1.
+// (Shortcut) Get receipt from transaction created in Step 2.
 const receipt = await publicClientL2.getTransactionReceipt({ hash: '0x...' })
 
-// (Shortcut) Get withdrawals from receipt in Step 3.
+// (Shortcut) Get withdrawals from the Step 2 receipt.
 const [withdrawal] = getWithdrawals(receipt)
 
 // 1. Wait until the withdrawal is ready to finalize.  // [!code hl]
@@ -564,20 +616,21 @@ await publicClientL1.waitToFinalize({ // [!code hl]
 }) // [!code hl]
 
 // 2. Finalize the withdrawal. // [!code hl]
-const hash = await walletClientL1.finalizeWithdrawal({ // [!code hl]
+const finalizeHash = await walletClientL1.finalizeWithdrawal({ // [!code hl]
   targetChain: walletClientL2.chain, // [!code hl]
   withdrawal, // [!code hl]
 }) // [!code hl]
 
 // 3. Wait until the withdrawal is finalized. // [!code hl]
-const receipt = await publicClientL1.waitForTransactionReceipt({ // [!code hl]
-  hash, // [!code hl]
+const finalizeReceipt = await publicClientL1.waitForTransactionReceipt({ // [!code hl]
+  hash: finalizeHash, // [!code hl]
 }) // [!code hl]
 ```
 
 ```ts [config.ts (JSON-RPC Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
@@ -616,11 +669,13 @@ export const walletClientL2 = createWalletClient({
 ```ts [config.ts (Local Account)]
 import {
   publicActionsL1,
+  publicActionsL2,
   walletActionsL1,
   walletActionsL2,
 } from '@mantleio/viem'
 import { mantle } from '@mantleio/viem/chains'
 import { createPublicClient, createWalletClient, http } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { mainnet } from 'viem/chains'
 
 export const account = privateKeyToAccount('0x...')
@@ -633,7 +688,7 @@ export const publicClientL1 = createPublicClient({
 export const walletClientL1 = createWalletClient({
   account,
   chain: mainnet,
-  transport: custom(window.ethereum),
+  transport: http(),
 }).extend(walletActionsL1())
 
 export const publicClientL2 = createPublicClient({
@@ -655,7 +710,7 @@ You can utilize the [`getTimeToFinalize`](/actions/getTimeToFinalize) Action if 
 
 ```ts
 const { seconds, timestamp } = await publicClientL1.getTimeToFinalize({
-  receipt,
+  withdrawalHash: withdrawal.withdrawalHash,
   targetChain: walletClientL2.chain,
 })
 ```

@@ -1,15 +1,27 @@
-import { getTransactionReceipt, reset } from "viem/actions";
-import { beforeAll, test, vi } from "vitest";
+import {
+	getBlock,
+	getTransactionReceipt,
+	mine,
+	reset,
+	setNextBlockTimestamp,
+} from "viem/actions";
+import { beforeEach, expect, test } from "vitest";
 import { anvilMantleSepolia, anvilSepolia } from "~test/src/anvil.js";
 
 import { mantleSepoliaTestnet } from "../chains/mantleSepoliaTestnet.js";
 import { getWithdrawals } from "../utils/getWithdrawals.js";
+import { wait } from "../utils/wait.js";
+import { getTimeToFinalize } from "./getTimeToFinalize.js";
 import { waitToFinalize } from "./waitToFinalize.js";
 
 const sepoliaClient = anvilSepolia.getClient();
 const mantleSepoliaClient = anvilMantleSepolia.getClient();
 
-beforeAll(async () => {
+// The withdrawal is proven in the fork block (1725554868) and the period is
+// 300 s. The portal finalizes once the block timestamp is past the deadline.
+const deadline = 1725555168n;
+
+beforeEach(async () => {
 	await reset(sepoliaClient, {
 		blockNumber: 6638346n,
 		jsonRpcUrl: anvilSepolia.forkUrl,
@@ -27,15 +39,31 @@ test("default", async () => {
 
 	const [withdrawal] = getWithdrawals(receipt);
 
-	vi.setSystemTime(new Date(1702993989000));
+	await setNextBlockTimestamp(sepoliaClient, { timestamp: deadline - 1n });
+	await mine(sepoliaClient, { blocks: 1 });
 
-	await waitToFinalize(sepoliaClient, {
+	// Load the fork state up front, so that the first check is fast.
+	await getTimeToFinalize(sepoliaClient, {
 		...withdrawal!,
 		targetChain: mantleSepoliaTestnet,
 	});
 
-	vi.useRealTimers();
-}, 20000);
+	const [timestamp] = await Promise.all([
+		waitToFinalize(sepoliaClient, {
+			...withdrawal!,
+			targetChain: mantleSepoliaTestnet,
+		}).then(async () => (await getBlock(sepoliaClient)).timestamp),
+		// Pass the deadline between the second check (after 11 seconds) and the
+		// third (after 22 seconds).
+		(async () => {
+			await wait(16_000);
+			await setNextBlockTimestamp(sepoliaClient, { timestamp: deadline + 1n });
+			await mine(sepoliaClient, { blocks: 1 });
+		})(),
+	]);
+
+	expect(timestamp).toBe(deadline + 1n);
+}, 40_000);
 
 test("ready to finalize", async () => {
 	const receipt = await getTransactionReceipt(mantleSepoliaClient, {
@@ -44,12 +72,11 @@ test("ready to finalize", async () => {
 
 	const [withdrawal] = getWithdrawals(receipt);
 
-	vi.setSystemTime(new Date(1702993991000));
+	await setNextBlockTimestamp(sepoliaClient, { timestamp: deadline + 2n });
+	await mine(sepoliaClient, { blocks: 1 });
 
 	await waitToFinalize(sepoliaClient, {
 		...withdrawal!,
 		targetChain: mantleSepoliaTestnet,
 	});
-
-	vi.useRealTimers();
 }, 20000);

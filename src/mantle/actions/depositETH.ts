@@ -50,8 +50,8 @@ export type DepositETHErrorType = WriteContractErrorType | ErrorType;
 
 /**
  * @param client - Client to use
- * @param parameters - {@link DepositERC20Parameters}
- * @returns The L1 transaction hash. {@link DepositERC20ReturnType}
+ * @param parameters - {@link DepositETHParameters}
+ * @returns The L1 transaction hash. {@link DepositETHReturnType}
  */
 export async function depositETH<
 	chain extends Chain | undefined,
