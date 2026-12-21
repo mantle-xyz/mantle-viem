@@ -54,7 +54,6 @@ test("waitToProve: a receipt without MessagePassed logs", async () => {
 		waitToProve(l1Client(), {
 			receipt,
 			l2OutputOracleAddress: oracleAddress,
-			portalAddress,
 		}),
 	).rejects.toBeInstanceOf(ReceiptContainsNoWithdrawalsError);
 });

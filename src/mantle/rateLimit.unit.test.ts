@@ -66,6 +66,17 @@ function clientFor() {
 	);
 }
 
+/** Awaits a call that must reject, and hands back the rejection as an Error. */
+async function rejectionOf(promise: Promise<unknown>): Promise<Error> {
+	try {
+		await promise;
+	} catch (error) {
+		expect(error).toBeInstanceOf(Error);
+		return error as Error;
+	}
+	throw new Error("expected the call to reject");
+}
+
 test("a burst of 429s is retried and then answered", async () => {
 	denials = 2;
 	const client = clientFor();
@@ -75,10 +86,7 @@ test("a burst of 429s is retried and then answered", async () => {
 test("sustained 429s reject, and the error names the status", async () => {
 	mode = "deny";
 	const client = clientFor();
-	const error = await getBlockNumber(client, { cacheTime: 0 }).catch(
-		(reason) => reason as Error,
-	);
-	expect(error).toBeInstanceOf(Error);
+	const error = await rejectionOf(getBlockNumber(client, { cacheTime: 0 }));
 	// Anything but a recognisable transport failure would leave the caller
 	// unable to tell a rate limit from an answer.
 	expect(`${error.name} ${error.message}`).toMatch(/429|Too Many Requests/);
@@ -87,10 +95,9 @@ test("sustained 429s reject, and the error names the status", async () => {
 test("a mantle action surfaces the 429 instead of taking a fallback", async () => {
 	mode = "deny";
 	const client = clientFor();
-	const error = await client
-		.getPortalVersion({ targetChain: mantle })
-		.catch((reason) => reason as Error);
-	expect(error).toBeInstanceOf(Error);
+	const error = await rejectionOf(
+		client.getPortalVersion({ targetChain: mantle }),
+	);
 	// `getWithdrawalStatus` defaults a reverting portal read; a transport error
 	// must not take the same path, or a proven withdrawal reads as unproven.
 	expect(`${error.name} ${error.message}`).toMatch(
