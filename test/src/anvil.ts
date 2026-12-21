@@ -30,7 +30,7 @@ export const anvilMainnet = defineAnvil({
 export const anvilSepolia = defineAnvil({
 	chain: sepolia,
 	forkUrl: getEnv("VITE_ANVIL_FORK_URL_SEPOLIA", "https://rpc.sepolia.org"),
-	forkBlockNumber: 6632531n,
+	forkBlockNumber: 6637487n,
 	noMining: true,
 	port: 8845,
 });
@@ -152,7 +152,7 @@ function defineAnvil<const chain extends Chain>(
 				if (process.env.VITE_NETWORK_TRANSPORT_MODE === "ipc") {
 					return ipc(rpcUrl.ipc)(args);
 				}
-				return http(rpcUrl.http)(args);
+				return http(rpcUrl.http, { timeout: 60_000 })(args);
 			})();
 
 			return {

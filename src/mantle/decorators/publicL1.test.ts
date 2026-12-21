@@ -53,8 +53,12 @@ describe("smoke test", () => {
 		expect(gas).toBeDefined();
 	});
 
-	test.skip("estimateProveWithdrawalGas", async () => {
-		const gas = await client.estimateProveWithdrawalGas({
+	test("estimateProveWithdrawalGas", async () => {
+		// Estimate against the local anvil fork, not live Sepolia: this withdrawal
+		// has since been proven there, so the portal reverts with "withdrawal hash
+		// has already been proven". The fork is pinned before that prove.
+		const forkClient = anvilSepolia.getClient().extend(publicActionsL1());
+		const gas = await forkClient.estimateProveWithdrawalGas({
 			account: accounts[0].address,
 			l2OutputIndex: 25937n,
 			outputRootProof: {

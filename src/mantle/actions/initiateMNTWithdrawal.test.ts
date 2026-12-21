@@ -3,10 +3,11 @@ import { privateKeyToAccount } from "viem/accounts";
 import {
 	getTransactionReceipt,
 	mine,
+	reset,
 	waitForTransactionReceipt,
 } from "viem/actions";
 import { sepolia } from "viem/chains";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { anvilMantleSepolia } from "~test/src/anvil.js";
 import { accounts } from "~test/src/constants.js";
 import { mantleSepoliaTestnet } from "../chains/mantleSepoliaTestnet.js";
@@ -17,7 +18,16 @@ import { initiateMNTWithdrawal } from "./initiateMNTWithdrawal.js";
 
 const mantleSepoliaClient = anvilMantleSepolia.getClient();
 
-test.skip("default", async () => {
+// The snapshot below pins the withdrawal nonce, which the shared fork's
+// L2ToL1MessagePasser bumps on every withdrawal any other test initiates.
+beforeEach(async () => {
+	await reset(mantleSepoliaClient, {
+		blockNumber: anvilMantleSepolia.forkBlockNumber,
+		jsonRpcUrl: anvilMantleSepolia.forkUrl,
+	});
+});
+
+test("default", async () => {
 	const hash = await initiateMNTWithdrawal(mantleSepoliaClient, {
 		account: accounts[0].address,
 		request: {
@@ -52,7 +62,8 @@ test.skip("default", async () => {
 
 describe.skip("e2e", () => {
 	const account = privateKeyToAccount(
-		process.env.VITE_ACCOUNT_PRIVATE_KEY as `0x${string}`,
+		(process.env.VITE_ACCOUNT_PRIVATE_KEY as `0x${string}`) ||
+			accounts[0].privateKey,
 	);
 
 	const client_mantleSepolia = createClient({

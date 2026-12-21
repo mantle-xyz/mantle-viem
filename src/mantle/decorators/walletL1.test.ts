@@ -44,6 +44,10 @@ describe("smoke test", () => {
 			blockNumber: 6638345n,
 			jsonRpcUrl: anvilSepolia.forkUrl,
 		});
+		// The previous test left a transaction pending under `noMining`, and
+		// `anvil_reset` does not clear the pool: without this the send below picks
+		// the stale pending nonce and anvil rejects it as "nonce too low".
+		await client.request({ method: "anvil_dropAllTransactions" } as never);
 
 		const args = {
 			l2OutputIndex: 25937n,
