@@ -1,6 +1,6 @@
 {
 	"name": "@mantleio/viem",
-	"version": "0.1.2",
+	"version": "0.2.0",
 	"description": "Viem extension for the Mantle network — L1 ↔ L2 deposits, withdrawals, and fee estimation",
 	"keywords": [
 		"mantle",
